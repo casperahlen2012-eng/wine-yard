@@ -69,12 +69,12 @@ VISITORS = [n for n, c in CAST.items() if c.get("role") == "visitor"]
 
 
 def assemble(name):
-    """All parts of a person in the shared rest pose: (parts, materials, joints, joint tails)."""
+    """All parts of a person on the shared skeleton: (parts, materials, scale that gives their real height)."""
     c = CAST[name]
     names = human.rig_def()[0]
     mh = human.shape(**c["shape"])
-    skin_y = mh[human.groups()["body"], 1]
-    mh = mh * (c["tall"] * 10 / (skin_y.max() - skin_y.min()))
+    k = names.index("head")
+    mh = mh * (human.reference()[0][k, 2] / human.joints_of(mh)[0][k, 2])
     hidden, parts, mats = set(), [], {}
 
     def put(file, material, part_name=None):
@@ -89,8 +89,8 @@ def assemble(name):
         put("shoes_shoes01", "shoes")
         mats["shoes"] = lambda: scene.material("shoes", cloth.shoes(name + "_shoes", "shoes01", c.get("boots") or c["shoes"]), rough=.45 if c.get("boots") else .6)
         sock = parts[-1]
-        sock.keep(sock.centers()[:, 2] - sock.v[:, 2].min() < 0.105)
         if c.get("bare"):                          # shoes without socks: the ankle stays visible
+            sock.keep(sock.centers()[:, 2] - sock.v[:, 2].min() < 0.105)
             low = human.to_blender(mh)[:, 2]
             hidden = {i for i in hidden if not 0.07 < low[i] < 0.35}
     put(c["hair"], "hair")
@@ -104,7 +104,7 @@ def assemble(name):
     parts.append(human.body(mh, hidden, "skin"))
     mats["skin"] = lambda: scene.material("skin", cloth.skin(name + "_skin", c["skin"], c["tone"], 1024, .5), rough=.55)
 
-    head, rot, joints, tails = human.conform(mh)
+    head, rot, joints = human.conform(mh)
     for p in parts:
         p.v = human.skin(p.v, p.w, head, rot, joints)
 
@@ -113,6 +113,12 @@ def assemble(name):
     hd.eye_y = float(np.abs(eyes.v[:, 1]).mean())
     hd.front = float(eyes.v[:, 0].max())
     b = names.index("head")
+    if c.get("shoes") and not c.get("bare"):       # socks sit close to the leg, inside the trousers
+        for s, k in (("l", 1), ("r", -1)):
+            z = np.clip((sock.v[:, 2] - .085) / .04, 0, 1) * (sock.v[:, 1] * k > 0)
+            ankle, knee = joints[names.index("foot_" + s)], joints[names.index("calf_" + s)]
+            axis = ankle + (knee - ankle) * ((sock.v[:, 2] - ankle[2]) / (knee[2] - ankle[2]))[:, None]
+            sock.v[:, :2] += (axis - sock.v)[:, :2] * (z * .38)[:, None]
     teeth = np.concatenate([human.groups()["helper-lower-teeth"], human.groups()["helper-upper-teeth"]])
     mv = human.to_blender(mh)[teeth].mean(0, keepdims=True)
     mouth = ((mv - head[b]) @ rot[b].T + joints[b])[0]
@@ -151,10 +157,10 @@ def assemble(name):
         elif kind == "glasses":
             parts += wear.glasses(hd, key)
         mats[key] = lambda kind=kind, stuff=stuff, tint=tint: scene.material(kind, *cloth.tinted(name + "_" + kind, stuff, tint, 512 if stuff == "straw" else 256), rough=.85 if stuff != "rubber" else .3, two_sided=True)
+    feet = [names.index(n) for n in ("foot_l", "foot_r", "ball_l", "ball_r")]
     low = min(p.v[:, 2].min() for p in parts)
     for p in parts:
-        p.v[:, 2] -= low
         p.w = human.limit_weights(p.w)
-    joints, tails = joints - [0, 0, low], tails - [0, 0, low]
-    joints[0], tails[0] = 0, (.2, 0, 0)
-    return parts, mats, joints, tails
+        p.v[:, 2] -= low * p.w[:, feet].sum(1)     # soles on the ground
+    used = {p.material for p in parts if p.faces}
+    return parts, {k: v for k, v in mats.items() if k in used}, c["tall"] / hd.top

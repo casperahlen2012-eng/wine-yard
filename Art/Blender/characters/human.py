@@ -163,14 +163,16 @@ def reference():
 
 
 def conform(mh):
-    """Per bone rotation and offset that bring a body into the shared rest pose, plus its new joints."""
+    """Brings a body onto the shared skeleton: per bone the old joint, the turn and the shared joint.
+
+    All people use exactly the same bones, so animations and tools fit everyone. Real height
+    differences come back in the game as a scale (see characters.json).
+    """
     names, parent, _ = rig_def()
-    head, tail = joints_of(mh)
+    head, _ = joints_of(mh)
     ref, _ = reference()
     ident = {n: i for i, n in enumerate(names)}
     rot = np.zeros((len(names), 3, 3))
-    new = np.zeros_like(head)
-    new_tail = np.zeros_like(tail)
     for i, n in enumerate(names):
         p = parent[i]
         aim = AIM.get(n)
@@ -178,9 +180,7 @@ def conform(mh):
             rot[i] = rotation_between(head[ident[aim]] - head[i], ref[ident[aim]] - ref[i])
         else:
             rot[i] = np.eye(3) if p < 0 or n.startswith("ball") else rot[p]
-        new[i] = head[i] if p < 0 else new[p] + rot[p] @ (head[i] - head[p])
-        new_tail[i] = new[i] + rot[i] @ (tail[i] - head[i])
-    return head, rot, new, new_tail
+    return head, rot, ref
 
 
 def skin(v, w, head, rot, new):

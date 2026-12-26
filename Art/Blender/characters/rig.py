@@ -69,8 +69,6 @@ def skeleton():
     names, parents = list(names), list(parents)
     mh = human.shape(gender=0.5, age=0.5, muscle=0.5, weight=0.5)
     joints, tails = human.joints_of(mh)
-    joints, tails = joints.copy(), tails.copy()
-    joints[:, 1], tails[:, 1] = joints[:, 1], tails[:, 1]
     return names, parents, joints, tails
 
 
@@ -204,12 +202,11 @@ class Pose:
         clav, a, b, c = (self.i(f"{n}_{side}") for n in ("clavicle", "upperarm", "lowerarm", "hand"))
         goal = self.hands[side]
         o, F, palm = hand_frame(self.joints, side)
-        hinge = np.array([0, -1.0, 0])              # elbows bend forward
-        if goal[0] == "fk":
+        hinge = np.cross(self.joints[c] - self.joints[b], self.joints[b] - self.joints[a])
+        if isinstance(goal[0], str):
             want, fore = D[clav] @ goal[1], D[clav] @ goal[2]
             l1, l2 = np.linalg.norm(self.joints[b] - self.joints[a]), np.linalg.norm(self.joints[c] - self.joints[b])
             target = P[a] + want * l1 + fore * l2
-            back = -np.cross(np.cross(want, fore), target - P[a]) if np.linalg.norm(np.cross(want, fore)) > .02 else D[clav] @ np.array([-1.0, 0, 0])
             back = want * l1 - (target - P[a]) * ((want * l1) @ (target - P[a])) / max(1e-6, (target - P[a]) @ (target - P[a]))
             if np.linalg.norm(back) < 1e-3:
                 back = D[clav] @ np.array([-1.0, 0, 0])
@@ -269,7 +266,7 @@ class Pose:
     def _leg(self, D, P, side):
         a, b, c, t = (self.i(f"{n}_{side}") for n in ("thigh", "calf", "foot", "ball"))
         pos, turn, pole, toe = self.feet[side]
-        self._limb(D, P, a, b, c, np.asarray(pos, float), pole, np.array([0, 1.0, 0]))
+        self._limb(D, P, a, b, c, np.asarray(pos, float), pole, np.array([0, -1.0, 0]))
         D[c] = turn
         P[t] = P[c] + D[c] @ (self.joints[t] - self.joints[c])
         D[t] = D[c] @ ry(toe)
@@ -305,9 +302,9 @@ class Pose:
         return self
 
 
-def bone_table(joints, tails):
-    """Names, parents, 4x4 rest frames and lengths, tool bones included, for a person's own joints."""
-    names, parents, _, _ = skeleton()
+def bone_table():
+    """Names, parents, 4x4 rest frames and lengths, tool bones included."""
+    names, parents, joints, tails = skeleton()
     R = rest_frames(joints, tails)
     frames, lengths = [], []
     for i, n in enumerate(names):

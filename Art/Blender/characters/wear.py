@@ -61,6 +61,8 @@ def tuck_hair(parts, head, ease=0.006, back=0.0):
         r = np.sqrt((d[:, 0] / (head.rx + ease)) ** 2 + (d[:, 1] / (head.ry + ease)) ** 2)
         above = p.v[:, 2] > head.line - 0.004
         p.v[:, :2] = np.where((above & (r > 1))[:, None], [head.x, 0] + d[:, :2] / np.maximum(r, 1)[:, None], p.v[:, :2])
+        if not p.faces:
+            continue
         z = np.array([p.v[np.asarray(f)][:, 2].min() for f in p.faces])
         p.keep(z < head.line + 0.015)
     return parts
@@ -154,6 +156,10 @@ def _grow(part, mask, offset, name, material, uv_scale=None):
 
 def headscarf(parts, head, material):
     """A cotton scarf over the hair, knotted at the neck."""
+    for p in parts:                                # only the hair at the temples stays visible
+        if p.material.startswith("hair"):
+            c = p.centers()
+            p.keep((c[:, 2] < head.line - .02) & (c[:, 0] > head.x - .01))
     n = 44
     a = np.linspace(0, 2 * np.pi, n, endpoint=False)
     front, side, back = np.clip(np.cos(a), 0, 1), np.sin(a) ** 2, np.clip(-np.cos(a), 0, 1)
