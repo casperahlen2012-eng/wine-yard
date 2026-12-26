@@ -187,6 +187,7 @@ def barn():
 
 def everything():
     yield base(); yield decay(); yield restored(); yield flowers(); yield grand(); yield barn()
+    yield Mesh("SM_AxisCheck").box((1.5, 1, 0.5), (3, 2, 1), "Stone")     # lets the importer check the directions
 
 if __name__ == "__main__":
     if "--preview" in sys.argv:
