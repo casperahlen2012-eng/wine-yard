@@ -103,10 +103,11 @@ def noise(g, pos, scale):
 
 def make_collection():
     path = f"{BASE}/Materials/MPC_World"
-    if lib.does_asset_exist(path): return lib.load_asset(path)
-    c = tools.create_asset("MPC_World", f"{BASE}/Materials", unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
-    rows = []
-    for name, v in dict(Autumn=0, Leaf=1, Wetness=0, Snow=0, Dryness=0, Wind=0.35).items():
+    # The collection is changed in place, so that the materials which use it stay valid.
+    c = lib.load_asset(path) if lib.does_asset_exist(path) else tools.create_asset("MPC_World", f"{BASE}/Materials", unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    rows = list(c.get_editor_property("scalar_parameters")); known = {str(r.get_editor_property("parameter_name")) for r in rows}
+    for name, v in dict(Autumn=0, Leaf=1, Wetness=0, Snow=0, Dryness=0, Wind=0.35, Frost=0, Night=0).items():
+        if name in known: continue
         p = unreal.CollectionScalarParameter(); p.set_editor_property("parameter_name", name); p.set_editor_property("default_value", v); rows.append(p)
     c.set_editor_property("scalar_parameters", rows)
     lib.save_loaded_asset(c)
@@ -116,7 +117,7 @@ def solid(name, textured, extra=""):
     g = Graph(name)
     uv, pos, nrm = g.node("TextureCoordinate"), g.node("WorldPosition"), g.node("VertexNormalWS")
     tint, rough, metal = g.colour("Colour", (.5, .5, .5)), g.scalar("Roughness", .8), g.scalar("Metallic", 0)
-    big, wet, snow = noise(g, pos, 0.004), g.world("Wetness"), g.world("Snow")
+    big, wet, snow, frost = noise(g, pos, 0.004), g.world("Wetness"), g.world("Snow"), g.world("Frost")
     if textured:
         size, vary = g.scalar("Size", 2), g.scalar("PieceVariation", 0)
         st = g.custom("return UV / Size;", 2, UV=uv, Size=size)
@@ -130,7 +131,7 @@ return D * Tint * piece * lerp(0.82, 1.12, Big);""", 3, D=(d, "RGB"), Tint=tint,
         mtl = g.custom("return M.b * step(0.01, Metal);", 1, M=mask, Metal=metal)
     else:
         base, rgh, mtl = g.custom("return Tint * lerp(0.9, 1.08, Big);", 3, Tint=tint, Big=big), rough, metal
-    cover = g.custom("return saturate((N.z - 0.45) * 3) * saturate(Snow * 1.6 - Big * 0.6);", 1, N=nrm, Snow=snow, Big=big)
+    cover = g.custom("return saturate((N.z - 0.45) * 3) * saturate(max(Snow * 1.6 - Big * 0.6, Frost * (0.25 + 0.3 * Big)));", 1, N=nrm, Snow=snow, Big=big, Frost=frost)
     g.out("BASE_COLOR", g.custom("return lerp(B * lerp(1, 0.62, Wet * saturate(N.z + 0.55) * (1 - Metal)), float3(0.84, 0.87, 0.92), C);", 3, B=base, Wet=wet, N=nrm, Metal=mtl, C=cover))
     g.out("ROUGHNESS", g.custom("return lerp(lerp(R, R * 0.42, Wet * saturate(N.z + 0.4)), 0.75, C);", 1, R=rgh, Wet=wet, N=nrm, C=cover)); g.out("METALLIC", mtl)
     return g.done()
@@ -158,7 +159,7 @@ float t = saturate(Turn * 1.7 - Fine * 0.5 - Big * 0.35);
 c = lerp(c, lerp(lerp(gold, crimson, saturate(Red + (Fine - 0.5) * 0.7)), brown, saturate(Turn * 1.4 - 0.9)), t);
 c = lerp(c, lum * float3(2.4, 2.0, 0.8), Dry * 0.45);
 return c;""", 3, B=base, Fine=fine, Rnd=rnd, Sick=sick, Turn=turn, Big=big, Red=red, Dry=dry)
-    cover = g.custom("return saturate((abs(N.z) - 0.3) * 2) * saturate(Snow * 1.3 - Fine * 0.5);", 1, N=nrm, Snow=snow, Fine=fine)
+    cover = g.custom("return saturate((abs(N.z) - 0.3) * 2) * saturate(max(Snow * 1.3 - Fine * 0.5, Frost * (0.2 + 0.4 * Fine)));", 1, N=nrm, Snow=snow, Fine=fine, Frost=g.world("Frost"))
     g.out("BASE_COLOR", g.custom("return lerp(C, float3(0.82, 0.85, 0.9), S);", 3, C=col, S=cover)); g.out("ROUGHNESS", rough)
     g.out("SUBSURFACE_COLOR", g.custom("return C * float3(0.9, 1.0, 0.45) * (1 - S);", 3, C=col, S=cover))
     g.out("WORLD_POSITION_OFFSET", g.custom(WIND, 3, P=pos, Time=g.node("Time"), Wind=g.world("Wind"), Amount=g.scalar("Sway", 2.0)))
@@ -175,13 +176,16 @@ return lerp(green, lerp(gold, dark, Red), r);""", 3, Ripe=ripe, Red=red, N=n))
     return g.done()
 
 def glass():
-    g = Graph("M_Glass"); g.out("BASE_COLOR", g.colour("Colour", (.02, .03, .035))); g.out("ROUGHNESS", g.scalar("Roughness", .06)); g.out("SPECULAR", g.node("Constant", r=0.9)); return g.done()
+    g = Graph("M_Glass"); g.out("BASE_COLOR", g.colour("Colour", (.02, .03, .035))); g.out("ROUGHNESS", g.scalar("Roughness", .06)); g.out("SPECULAR", g.node("Constant", r=0.9))
+    # Some windows light up at night, each with its own strength.
+    room = g.custom("float3 c = floor(P / 170); return frac(sin(dot(c, float3(12.9, 78.2, 37.7))) * 43758.5);", 1, P=g.node("WorldPosition"))
+    g.out("EMISSIVE_COLOR", g.custom("return float3(1, 0.55, 0.2) * Night * step(0.45, Room) * (0.6 + Room) * Lit;", 3, Night=g.world("Night"), Room=room, Lit=g.scalar("Lit", 0))); return g.done()
 def water():
     g = Graph("M_Water"); pos, t = g.node("WorldPosition"), g.node("Time")
     g.out("BASE_COLOR", g.colour("Colour", (.02, .05, .05))); g.out("ROUGHNESS", g.scalar("Roughness", .04)); g.out("SPECULAR", g.node("Constant", r=0.8))
     g.out("NORMAL", g.custom("float a = cos(P.x * 0.09 + T * 1.7) + cos(P.x * 0.05 + P.y * 0.07 - T * 1.2), b = cos(P.y * 0.08 - T * 1.5) + cos(P.y * 0.06 - P.x * 0.06 + T * 1.9); return normalize(float3(a * 0.03, b * 0.03, 1));", 3, P=pos, T=t)); return g.done()
 def glow():
-    g = Graph("M_Glow"); c = g.colour("Colour", (1, .8, .5)); g.out("BASE_COLOR", c); g.out("EMISSIVE_COLOR", g.custom("return C * S;", 3, C=c, S=g.scalar("Strength", 6.0))); return g.done()
+    g = Graph("M_Glow"); c = g.colour("Colour", (1, .8, .5)); g.out("BASE_COLOR", c); g.out("EMISSIVE_COLOR", g.custom("return C * S * (0.04 + Night);", 3, C=c, S=g.scalar("Strength", 6.0), Night=g.world("Night"))); return g.done()
 
 def materials():
     global MPC
@@ -195,12 +199,13 @@ def materials():
     for slot, look in LOOKS.items():
         photo, size, colour, rough, metal = look[:5]; kind = look[5] if len(look) > 5 else "solid"
         parent = {"solid": "M_Photo" if photo else "M_Solid", "leaf": "M_LeafPhoto" if photo else "M_Leaf", "still": "M_StillPhoto" if photo else "M_Still", "grape": "M_Grape", "glass": "M_Glass", "water": "M_Water", "glow": "M_Glow"}[kind]
-        path, k = f"{BASE}/Materials/MI_{slot}", digest(look, parent, 2)
+        path, k = f"{BASE}/Materials/MI_{slot}", digest(look, parent, 3)
         if fresh(path, k): continue
         mi = lib.load_asset(path) if lib.does_asset_exist(path) else tools.create_asset(f"MI_{slot}", f"{BASE}/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
         mel.set_material_instance_parent(mi, lib.load_asset(f"{BASE}/Materials/{parent}"))
         mel.set_material_instance_vector_parameter_value(mi, "Colour", unreal.LinearColor(*colour, 1)); mel.set_material_instance_scalar_parameter_value(mi, "Roughness", rough)
         if kind == "solid": mel.set_material_instance_scalar_parameter_value(mi, "Metallic", metal)
+        if slot == "Glass": mel.set_material_instance_scalar_parameter_value(mi, "Lit", 1.5)
         if photo and kind == "solid":
             mel.set_material_instance_scalar_parameter_value(mi, "Size", size)
             if slot == "RoofTile": mel.set_material_instance_scalar_parameter_value(mi, "PieceVariation", 1)
