@@ -120,7 +120,7 @@ def tile_shape(r=0.095, L=0.46, thick=0.014, seg=5, taper=0.82):
     V = np.concatenate([ring(r, 0, 0), ring(r * taper, L, 0), ring(r - thick, 0, 0)])
     n = seg + 1
     F = [[i, i + n, i + n + 1, i + 1] for i in range(seg)] + [[i, i + 1, i + 1 + 2 * n, i + 2 * n] for i in range(seg)]
-    F = np.array(F); F[:seg] = F[:seg][:, ::-1]
+    F = np.array(F)
     UV = np.stack([np.stack([a[F % n] * r, V[F][..., 1]], -1)], 0)[0]
     return V, F, UV
 
@@ -145,7 +145,7 @@ def tiled_slope(M, p0, u, up, width, length, inside=None, seed=0, wild=1.0, gap=
         Q = np.einsum("nij,njk->nik", Rz, Rx)
         VV, FF, UU = V, F, uv
         if flip:
-            VV = V * [1, 1, -1]; FF = F[:, ::-1]; UU = uv[:, ::-1]
+            VV = V * [1, 1, -1]; FF = F.copy(); UU = uv.copy(); FF[len(F) // 2:] = FF[len(F) // 2:, ::-1]; UU[len(F) // 2:] = UU[len(F) // 2:, ::-1]
             VV = VV[:, :] + [0, 0, 0]
         P = np.asarray(p0, float) + (A + off)[:, None] * u + (B + r.normal(0, 0.012 * wild, N))[:, None] * up + n * (0.045 if not flip else lift + 0.01)
         if flip: P = P - n * 0.02

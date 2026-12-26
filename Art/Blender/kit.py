@@ -103,7 +103,8 @@ class Mesh:
                     F.append([idx[tuple(s0), o1], idx[tuple(s1), o1], idx[tuple(s1), o2], idx[tuple(s0), o2]])
             T = [[idx[s, 0], idx[s, 1], idx[s, 2]] for s in np.ndindex(2, 2, 2)]
         V = np.array(V)
-        F = self._outward(V, np.array(F))
+        mirrored = R is not None and np.linalg.det(R) < 0      # wall frames are left-handed
+        F = self._outward(V, np.array(F), mirrored)
         rng = np.random.default_rng(seed if seed is not None else abs(hash(tuple(np.round(c, 3)))) % 2**32)
         off = rng.random(2) * 5 if grain else (0, 0)
         def uv(FF):
@@ -119,14 +120,14 @@ class Mesh:
         W = (V if R is None else V @ np.asarray(R).T) + np.asarray(c, float)
         self.add(W, F, mat, uv(F))
         if len(T):
-            T = self._outward(V, np.array(T))
+            T = self._outward(V, np.array(T), mirrored)
             self.add(W, T, mat, uv(T))
         return self
 
     @staticmethod
-    def _outward(V, F):
+    def _outward(V, F, mirrored=False):
         n = face_normals(V, F)
-        flip = np.einsum("ij,ij->i", n, V[F].mean(1)) < 0
+        flip = (np.einsum("ij,ij->i", n, V[F].mean(1)) < 0) != mirrored
         F = F.copy()
         F[flip] = F[flip][:, ::-1]
         return F
