@@ -1,0 +1,10 @@
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+*.sln
+*.slnx
+__pycache__/
+# Made on the PC by Tools/setup.bat from Art/
+Content/Generated/
