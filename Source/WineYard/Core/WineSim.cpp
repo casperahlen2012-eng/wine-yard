@@ -338,7 +338,7 @@ void Sim::newDay()
 	}
 	if (day % 3 == 0) rollContracts();
 	if (day % 8 == 0) rollCandidates();
-	if (dayOfYear() == 42) competition();
+	if (dayOfYear() == 42 && !scripted) competition();
 	if (dayOfYear() == 0) say(Tone::Info, "Een nieuw jaar", "Jaar " + num((float)year()) + " begint. De knoppen gaan zo weer open.");
 	if (dayOfYear() == 38) say(Tone::Info, "De winter begint", "Tijd om te snoeien. Gesnoeide stokken geven volgend jaar betere druiven.");
 	runRules();
@@ -916,6 +916,7 @@ void Sim::finish(Job job, Worker& w)
 
 void Sim::checkGoals()
 {
+	if (scripted) return;
 	auto state = [&](PlotState s) { return std::any_of(plots.begin(), plots.end(), [&](const Plot& p) { return p.state == s; }); };
 	bool done = false;
 	switch (goalIndex)
@@ -1075,6 +1076,7 @@ bool Sim::load(const std::string& text)
 	if (!sound) return false;
 	s.notes.clear();
 	s.plotRevision = plotRevision + 1;
+	s.scripted = scripted;
 	*this = s;
 	return true;
 }

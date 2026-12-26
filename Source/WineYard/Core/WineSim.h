@@ -190,6 +190,7 @@ public:
 	int goalIndex = 0, medals = 0;
 	float earned = 0, bestQuality = 0;
 	int bottlesSold = 0, harvests = 0, pressed = 0, bottled = 0, visitors = 0, contractsDone = 0;
+	bool scripted = false;                         // a Story runs the goals and the competition; not saved
 	float cash30[YearDays] = {};                   // money at the end of each day this year
 
 	std::vector<Note> notes;                       // the screen reads and clears these
