@@ -54,8 +54,8 @@ No Git LFS: keep every file under 25 MB. `.uasset` files are not committed; ever
 - `UWYGame::Mesh("SM_...")` and `Material("Slot")` load generated assets. Handle a null: a missing model must not crash.
 - Interface: Slate in C++. Input: Enhanced Input made in C++.
 - Clicks: pick by position with `wy::Sim::plotAt`, building footprints and worker positions. Actors need no tags.
-- `MPC_World` scalars that every material reads: `Autumn, Leaf, Wetness, Snow, Dryness, Wind`. `AWYSky` writes them with
-  `SetWorldScalar`.
+- `MPC_World` scalars that every material reads: `Autumn, Leaf, Wetness, Snow, Dryness, Wind, Frost, Night`. `AWYSky` writes them with
+  `SetWorldScalar`. It also sets the exposure; nobody else does. Full sun is about 10 lux, so lamps look right at 2 to 15 candela.
 - Who draws what: Vineyard draws plots, vines and field cover; Estate draws the house, barn and all buildings in the
   `Building` table (`SM_<Building>`); Equipment draws presses, tanks and barrels; Crew draws people, animals and tractors.
 

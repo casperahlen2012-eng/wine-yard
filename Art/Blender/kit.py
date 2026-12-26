@@ -255,7 +255,7 @@ def material(name):
     import bpy
     if name in bpy.data.materials:
         return bpy.data.materials[name]
-    photo, size, colour, rough, metal = LOOKS[name]
+    photo, size, colour, rough, metal = LOOKS[name][:5]
     m = bpy.data.materials.new(name); m.use_nodes = True
     nt = m.node_tree; b = nt.nodes["Principled BSDF"]
     b.inputs["Roughness"].default_value = rough; b.inputs["Metallic"].default_value = metal
