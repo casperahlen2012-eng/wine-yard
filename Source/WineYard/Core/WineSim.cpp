@@ -529,11 +529,11 @@ std::string Sim::canBuildAt(Building b, float x, float y, int turn) const
 	const Footprint f = footprintAt(b, {x, y, turn});
 	for (float cx : {f.x - f.halfX, f.x + f.halfX}) for (float cy : {f.y - f.halfY, f.y + f.halfY})
 		if (!plotOwned(plotAt(cx, cy))) return "Dit stuk grond is niet van jou.";
-	auto near = [&](const Footprint& o, float gap) { return std::fabs(f.x - o.x) < f.halfX + o.halfX + gap && std::fabs(f.y - o.y) < f.halfY + o.halfY + gap; };
-	if (near(houseFootprint(), 2.f)) return "Te dicht bij het wijnhuis.";
-	if (near(barnFootprint(), 2.f)) return "Te dicht bij de oude schuur.";
+	auto tooClose = [&](const Footprint& o, float gap) { return std::fabs(f.x - o.x) < f.halfX + o.halfX + gap && std::fabs(f.y - o.y) < f.halfY + o.halfY + gap; };
+	if (tooClose(houseFootprint(), 2.f)) return "Te dicht bij het wijnhuis.";
+	if (tooClose(barnFootprint(), 2.f)) return "Te dicht bij de oude schuur.";
 	for (int o = 0; o < (int)Building::Count; o++)
-		if (has((Building)o) && near(footprint((Building)o), 1.5f)) return std::string("Te dicht bij: ") + info((Building)o).name + ".";
+		if (has((Building)o) && tooClose(footprint((Building)o), 1.5f)) return std::string("Te dicht bij: ") + info((Building)o).name + ".";
 	for (int p : plotsUnder(f))
 	{
 		if (plots[p].planted()) return "Hier staan wijnstokken.";

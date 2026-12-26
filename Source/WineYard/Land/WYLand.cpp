@@ -12,13 +12,13 @@
 
 namespace
 {
-	const TCHAR* const ShapeNames[] = {TEXT("SM_FieldWall_A"), TEXT("SM_FieldWall_B"), TEXT("SM_FieldWall_C"), TEXT("SM_FieldWallEnd"), TEXT("SM_SaleSign")};
-	enum EShape { WallA, WallB, WallC, WallEnd, Sign, ShapeCount };
-	constexpr int32 TilePixels = 128, WallsPerSide = 25;
-	constexpr float WallLength = wy::TileSize / WallsPerSide;   // the wall models are 4 m long
-	constexpr float RevealSeconds = 3.2f;
-	constexpr int32 TileCount = wy::GridTiles * wy::GridTiles, PlotCount = wy::GridPlots * wy::GridPlots;
-	uint8 Byte(float V) { return uint8(FMath::Clamp(V, 0.f, 1.f) * 255.f + 0.5f); }
+	const TCHAR* const LandShapeNames[] = {TEXT("SM_FieldWall_A"), TEXT("SM_FieldWall_B"), TEXT("SM_FieldWall_C"), TEXT("SM_FieldWallEnd"), TEXT("SM_SaleSign")};
+	enum ELandShape { LandWallA, LandWallB, LandWallC, LandWallEnd, LandSign, LandShapeCount };
+	constexpr int32 LandTilePixels = 128, LandWallsPerSide = 25;
+	constexpr float LandWallLength = wy::TileSize / LandWallsPerSide;   // the wall models are 4 m long
+	constexpr float LandRevealSeconds = 3.2f;
+	constexpr int32 LandTileCount = wy::GridTiles * wy::GridTiles, LandPlotCount = wy::GridPlots * wy::GridPlots;
+	uint8 LandByte(float V) { return uint8(FMath::Clamp(V, 0.f, 1.f) * 255.f + 0.5f); }
 }
 
 AWYLand::AWYLand()
@@ -34,9 +34,9 @@ AWYLand::AWYLand()
 	Ghost->SetMobility(EComponentMobility::Movable);
 	Ghost->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Ghost->SetVisibility(false);
-	for (int32 i = 0; i < ShapeCount; i++)
+	for (int32 i = 0; i < LandShapeCount; i++)
 	{
-		UInstancedStaticMeshComponent* Shape = CreateDefaultSubobject<UInstancedStaticMeshComponent>(ShapeNames[i]);
+		UInstancedStaticMeshComponent* Shape = CreateDefaultSubobject<UInstancedStaticMeshComponent>(LandShapeNames[i]);
 		Shape->SetupAttachment(RootComponent);
 		Shape->SetMobility(EComponentMobility::Movable);
 		Shape->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -47,30 +47,31 @@ AWYLand::AWYLand()
 void AWYLand::BeginPlay()
 {
 	Super::BeginPlay();
-	for (int32 i = 0; i < ShapeCount; i++) Shapes[i]->SetStaticMesh(UWYGame::Mesh(ShapeNames[i]));
+	for (int32 i = 0; i < LandShapeCount; i++) Shapes[i]->SetStaticMesh(UWYGame::Mesh(LandShapeNames[i]));
 
 	auto MakeTexture = [](int32 Size, TextureFilter Filter)
 	{
 		UTexture2D* T = UTexture2D::CreateTransient(Size, Size, PF_B8G8R8A8);
 		T->SRGB = false;
 		T->Filter = Filter;
-		T->AddressX = T->AddressY = TA_Clamp;
+		T->AddressX = TA_Clamp;
+		T->AddressY = TA_Clamp;
 		T->UpdateResource();
 		return T;
 	};
-	TileTexture = MakeTexture(TilePixels, TF_Bilinear);
+	TileTexture = MakeTexture(LandTilePixels, TF_Bilinear);
 	PlotTexture = MakeTexture(wy::GridPlots, TF_Nearest);
 	if (UMaterialInterface* Look = UWYGame::Material(TEXT("LandView")))
 	{
 		View = UMaterialInstanceDynamic::Create(Look, this);
 		View->SetTextureParameterValue(TEXT("Tiles"), TileTexture);
 		View->SetTextureParameterValue(TEXT("Plots"), PlotTexture);
-		Overlay->AddOrUpdateBlendable(View, 1.f);
+		Overlay->AddOrUpdateBlendable(View.Get(), 1.f);
 	}
 
-	Reveal.Init(0.f, TileCount);
-	RevealFrom.Init(FVector2f::ZeroVector, TileCount);
-	PlotLight.Init(FVector4f(0, 0, 0, 0), PlotCount);
+	Reveal.Init(0.f, LandTileCount);
+	RevealFrom.Init(FVector2f::ZeroVector, LandTileCount);
+	PlotLight.Init(FVector4f(0, 0, 0, 0), LandPlotCount);
 	Send(PlotTexture, {});               // all dark
 	OnLand(true);
 	if (UWYGame* Game = UWYGame::Get(this))
@@ -88,7 +89,7 @@ void AWYLand::OnLand(bool bAtOnce)
 	if (!Game) return;
 	const wy::Sim& Sim = Game->GetSim();
 	bool bChanged = bAtOnce;
-	for (int32 i = 0; i < TileCount; i++)
+	for (int32 i = 0; i < LandTileCount; i++)
 	{
 		const bool bOwned = Sim.tiles[i] != 0;
 		if (bAtOnce) { Reveal[i] = bOwned ? 1.f : 0.f; continue; }
@@ -131,8 +132,8 @@ void AWYLand::PlanPieces(bool bAtOnce)
 		New.Up = bAtOnce ? 1.f : 0.f;
 		// Pieces around new land come up as the opening reaches them.
 		if (!bAtOnce)
-			for (int32 i = 0; i < TileCount; i++)
-				if (Reveal[i] > 0.f && Reveal[i] < 1.f) New.Delay = 0.6f + FVector2f::Distance(RevealFrom[i], FVector2f(X, Y)) / 115.f * RevealSeconds * 0.8f;
+			for (int32 i = 0; i < LandTileCount; i++)
+				if (Reveal[i] > 0.f && Reveal[i] < 1.f) New.Delay = 0.6f + FVector2f::Distance(RevealFrom[i], FVector2f(X, Y)) / 115.f * LandRevealSeconds * 0.8f;
 		Pieces.Add(Key, New);
 	};
 
@@ -143,22 +144,24 @@ void AWYLand::PlanPieces(bool bAtOnce)
 		{
 			const FVector2f A(Loop.xy[c * 2], Loop.xy[c * 2 + 1]), B(Loop.xy[(c + 1) % Corners * 2], Loop.xy[(c + 1) % Corners * 2 + 1]);
 			const FVector2f Along = (B - A).GetSafeNormal();
-			const int32 Count = FMath::RoundToInt((B - A).Size() / WallLength);
+			const int32 Count = FMath::RoundToInt((B - A).Size() / LandWallLength);
 			auto KeyOf = [](const FVector2f& P, int32 Kind) { return (int64(FMath::RoundToInt(P.X * 2.f)) + 4096) * 1048576 + (int64(FMath::RoundToInt(P.Y * 2.f)) + 4096) * 16 + Kind; };
 			for (int32 i = 0; i < Count; i++)
 			{
-				const FVector2f P = A + Along * (WallLength * (i + 0.5f));
+				const FVector2f P = A + Along * (LandWallLength * (i + 0.5f));
 				// The drive comes in from the front of the estate.
-				if (FMath::Abs(Along.X) < 0.5f && P.X < 0.f && FMath::Abs(P.Y) < WallLength) continue;
-				const FVector2f P0 = P - Along * (WallLength * 0.5f), P1 = P + Along * (WallLength * 0.5f);
+				if (FMath::Abs(Along.X) < 0.5f && P.X < 0.f && FMath::Abs(P.Y) < LandWallLength) continue;
+				const FVector2f P0 = P - Along * (LandWallLength * 0.5f), P1 = P + Along * (LandWallLength * 0.5f);
 				const float H0 = wy::terrainHeight(P0.X, P0.Y), H1 = wy::terrainHeight(P1.X, P1.Y);
 				const uint32 Dice = HashCombine(GetTypeHash(FMath::RoundToInt(P.X)), GetTypeHash(FMath::RoundToInt(P.Y) * 7919));
-				const FVector Line(Along.X * WallLength, Along.Y * WallLength, H1 - H0);
+				const FVector Line(Along.X * LandWallLength, Along.Y * LandWallLength, H1 - H0);
 				const FTransform Place(Line.Rotation(), FVector(P.X, P.Y, (H0 + H1) * 0.5f) * 100.0);
-				Want(KeyOf(P, 0), WallA + int32(Dice % 3), Place, P.X, P.Y);
+				// One stretch in seven has partly fallen down.
+				const int32 Kind = Dice % 7 == 0 ? LandWallC : Dice % 2 ? LandWallB : LandWallA;
+				Want(KeyOf(P, 0), Kind, Place, P.X, P.Y);
 			}
 			const FVector Corner(A.X, A.Y, wy::terrainHeight(A.X, A.Y));
-			Want(KeyOf(A, 1), WallEnd, FTransform(FRotator::ZeroRotator, Corner * 100.0), A.X, A.Y);
+			Want(KeyOf(A, 1), LandWallEnd, FTransform(FRotator::ZeroRotator, Corner * 100.0), A.X, A.Y);
 		}
 	}
 	// Pillars on both sides of the drive.
@@ -167,8 +170,8 @@ void AWYLand::PlanPieces(bool bAtOnce)
 		const float X = TX * wy::TileSize - wy::WorldHalf;
 		const int32 Row = wy::GridTiles / 2;
 		if (X >= 0.f || Sim.owned(TX - 1, Row) || !Sim.owned(TX, Row)) continue;
-		for (const float Y : {-WallLength, WallLength})
-			Want(int64(9'000'000'000'000) + TX * 2 + (Y > 0.f ? 1 : 0), WallEnd, FTransform(FRotator::ZeroRotator, FVector(X, Y, wy::terrainHeight(X, Y)) * 100.0), X, Y);
+		for (const float Y : {-LandWallLength, LandWallLength})
+			Want(int64(9'000'000'000'000) + TX * 2 + (Y > 0.f ? 1 : 0), LandWallEnd, FTransform(FRotator::ZeroRotator, FVector(X, Y, wy::terrainHeight(X, Y)) * 100.0), X, Y);
 	}
 	// A sign on every piece of land that is for sale, just behind the wall and facing the estate.
 	for (const int Tile : wy::tilesForSale(Sim))
@@ -182,7 +185,7 @@ void AWYLand::PlanPieces(bool bAtOnce)
 			if (!Sim.owned(TX + Side.X, TY + Side.Y)) continue;
 			const FVector2f P(X + Side.X * (wy::TileSize * 0.5f - 3.f) + Side.Y * 9.f, Y + Side.Y * (wy::TileSize * 0.5f - 3.f) + Side.X * 9.f);
 			const FRotator Turn(0.0, FMath::RadiansToDegrees(FMath::Atan2(double(Side.Y), double(Side.X))), 0.0);
-			Want(int64(8'000'000'000'000) + Tile, Sign, FTransform(Turn, FVector(P.X, P.Y, wy::terrainHeight(P.X, P.Y)) * 100.0), P.X, P.Y);
+			Want(int64(8'000'000'000'000) + Tile, LandSign, FTransform(Turn, FVector(P.X, P.Y, wy::terrainHeight(P.X, P.Y)) * 100.0), P.X, P.Y);
 			break;
 		}
 	}
@@ -193,7 +196,7 @@ void AWYLand::MovePieces(float DeltaTime)
 {
 	if (!bMoving) return;
 	bMoving = false;
-	TArray<FTransform> Places[ShapeCount];
+	TArray<FTransform> Places[LandShapeCount];
 	for (auto It = Pieces.CreateIterator(); It; ++It)
 	{
 		FPiece& P = It.Value();
@@ -209,7 +212,7 @@ void AWYLand::MovePieces(float DeltaTime)
 		T.AddToTranslation(FVector(0.0, 0.0, -230.0 * (1.0 - FMath::InterpEaseOut(0.f, 1.f, P.Up, 3.f))));
 		Places[P.Kind].Add(T);
 	}
-	for (int32 i = 0; i < ShapeCount; i++)
+	for (int32 i = 0; i < LandShapeCount; i++)
 	{
 		if (!Shapes[i]->GetStaticMesh()) continue;
 		if (Shapes[i]->GetInstanceCount() == Places[i].Num())
@@ -226,9 +229,9 @@ void AWYLand::DrawTiles()
 {
 	// Red: how much the land belongs to the estate. It fades out over the first metres outside the wall.
 	TArray<FColor> Pixels;
-	Pixels.Init(FColor(0, 0, 0, 255), TilePixels * TilePixels);
-	constexpr float Step = 2.f * wy::WorldHalf / TilePixels, Fade = 16.f;
-	for (int32 Tile = 0; Tile < TileCount; Tile++)
+	Pixels.Init(FColor(0, 0, 0, 255), LandTilePixels * LandTilePixels);
+	constexpr float Step = 2.f * wy::WorldHalf / LandTilePixels, Fade = 16.f;
+	for (int32 Tile = 0; Tile < LandTileCount; Tile++)
 	{
 		if (Reveal[Tile] <= 0.f) continue;
 		float X, Y;
@@ -237,7 +240,7 @@ void AWYLand::DrawTiles()
 		auto Range = [](float Centre, int32& From, int32& To)
 		{
 			From = FMath::Max(0, FMath::FloorToInt((Centre - 50.f - Fade + wy::WorldHalf) / Step));
-			To = FMath::Min(TilePixels - 1, FMath::CeilToInt((Centre + 50.f + Fade + wy::WorldHalf) / Step));
+			To = FMath::Min(LandTilePixels - 1, FMath::CeilToInt((Centre + 50.f + Fade + wy::WorldHalf) / Step));
 		};
 		int32 X0, X1, Y0, Y1;
 		Range(X, X0, X1);
@@ -248,8 +251,8 @@ void AWYLand::DrawTiles()
 			const FVector2f Out(FMath::Max(FMath::Abs(P.X - X) - 50.f, 0.f), FMath::Max(FMath::Abs(P.Y - Y) - 50.f, 0.f));
 			float Clear = 1.f - FMath::SmoothStep(0.f, Fade, Out.Size());
 			if (Reveal[Tile] < 1.f) Clear *= 1.f - FMath::SmoothStep(Front - 30.f, Front, FVector2f::Distance(P, RevealFrom[Tile]));
-			uint8& Red = Pixels[PY * TilePixels + PX].R;
-			Red = FMath::Max(Red, Byte(Clear));
+			uint8& Red = Pixels[PY * LandTilePixels + PX].R;
+			Red = FMath::Max(Red, LandByte(Clear));
 		}
 	}
 	Send(TileTexture, Pixels);
@@ -274,7 +277,7 @@ void AWYLand::Tick(float DeltaTime)
 	const float Step = FMath::Min(DeltaTime, 0.05f);
 	bool bOpening = false;
 	for (float& R : Reveal)
-		if (R > 0.f && R < 1.f) { R = FMath::Min(1.f, R + Step / RevealSeconds); bOpening = true; }
+		if (R > 0.f && R < 1.f) { R = FMath::Min(1.f, R + Step / LandRevealSeconds); bOpening = true; }
 	if (bOpening) DrawTiles();
 	MovePieces(Step);
 
@@ -291,8 +294,8 @@ void AWYLand::LightPlots(const AWYPlayerController* Player, float DeltaTime)
 	const UWYGame* Game = UWYGame::Get(this);
 	const FWYPointer& Pointer = Player->GetPointer();
 	const bool bTool = Game->GetTool().Kind != FWYTool::EKind::None;
-	TArray<FVector4f, TInlineAllocator<PlotCount>> Goal;
-	Goal.Init(FVector4f(0, 0, 0, 0), PlotCount);
+	TArray<FVector4f, TInlineAllocator<LandPlotCount>> Goal;
+	Goal.Init(FVector4f(0, 0, 0, 0), LandPlotCount);
 	if (!bTool && Pointer.Hover.kind == wy::PickKind::Plot && Game->GetSim().plots[Pointer.Hover.index].state != wy::PlotState::Blocked) Goal[Pointer.Hover.index].X = 1.f;
 	if (Game->GetSelection().Plot != INDEX_NONE) Goal[Game->GetSelection().Plot].Y = 1.f;
 	for (const int P : Pointer.Brush.doable) Goal[P].Z = 1.f;
@@ -300,7 +303,7 @@ void AWYLand::LightPlots(const AWYPlayerController* Player, float DeltaTime)
 
 	bool bChanged = false;
 	const float K = 1.f - FMath::Exp(-16.f * DeltaTime);
-	for (int32 i = 0; i < PlotCount; i++)
+	for (int32 i = 0; i < LandPlotCount; i++)
 	{
 		if (PlotLight[i] == Goal[i]) continue;
 		bChanged = true;
@@ -309,8 +312,8 @@ void AWYLand::LightPlots(const AWYPlayerController* Player, float DeltaTime)
 	}
 	if (!bChanged) return;
 	TArray<FColor> Pixels;
-	Pixels.SetNumUninitialized(PlotCount);
-	for (int32 i = 0; i < PlotCount; i++) Pixels[i] = FColor(Byte(PlotLight[i].X), Byte(PlotLight[i].Y), Byte(PlotLight[i].Z), Byte(PlotLight[i].W));
+	Pixels.SetNumUninitialized(LandPlotCount);
+	for (int32 i = 0; i < LandPlotCount; i++) Pixels[i] = FColor(LandByte(PlotLight[i].X), LandByte(PlotLight[i].Y), LandByte(PlotLight[i].Z), LandByte(PlotLight[i].W));
 	Send(PlotTexture, Pixels);
 }
 
@@ -382,7 +385,7 @@ void AWYLand::ShowGhost(const AWYPlayerController* Player, float DeltaTime)
 	Ghost->SetVisibility(Pointer.bPlacing);
 	if (!Pointer.bPlacing) { GhostBuilding = INDEX_NONE; return; }
 	static const TCHAR* const Names[] = {TEXT("SM_TankHall"), TEXT("SM_BarrelCellar"), TEXT("SM_WorkerHouse"), TEXT("SM_WaterTower"), TEXT("SM_TastingRoom"),
-		TEXT("SM_Nursery"), TEXT("SM_Bees"), TEXT("SM_Sheep"), TEXT("SM_WeatherStation"), TEXT("SM_FrostGuard"), TEXT("SM_Solar")};
+		TEXT("SM_Nursery"), TEXT("SM_Bees"), TEXT("SM_SheepPen"), TEXT("SM_WeatherStation"), TEXT("SM_FrostGuard"), TEXT("SM_Solar")};
 	static_assert(UE_ARRAY_COUNT(Names) == int32(wy::Building::Count), "name the model of every building");
 
 	const int32 Building = int32(UWYGame::Get(this)->GetTool().Building);

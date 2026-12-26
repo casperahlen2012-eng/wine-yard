@@ -152,21 +152,21 @@ bool ViewRig::settled() const
 bool hitTerrain(const Ray& ray, Vec3& hit, float reach)
 {
 	auto above = [&](float t) { return ray.from.z + ray.dir.z * t - terrainHeight(ray.from.x + ray.dir.x * t, ray.from.y + ray.dir.y * t); };
-	float near = 0, gap = above(0);
+	float at = 0, gap = above(0);
 	if (gap < 0) return false;
-	while (near < reach)
+	while (at < reach)
 	{
 		// The hills are never steeper than about 1 in 10, so a step of 0.6 times the gap cannot skip one.
-		const float far = near + std::fmax(gap * 0.6f, 0.25f), next = above(far);
+		const float ahead = at + std::fmax(gap * 0.6f, 0.25f), next = above(ahead);
 		if (next <= 0)
 		{
-			float lo = near, hi = far;
+			float lo = at, hi = ahead;
 			for (int i = 0; i < 24; i++) { const float mid = (lo + hi) * 0.5f; (above(mid) > 0 ? lo : hi) = mid; }
 			hit = {ray.from.x + ray.dir.x * hi, ray.from.y + ray.dir.y * hi, 0};
 			hit.z = terrainHeight(hit.x, hit.y);
 			return true;
 		}
-		near = far; gap = next;
+		at = ahead; gap = next;
 	}
 	return false;
 }
