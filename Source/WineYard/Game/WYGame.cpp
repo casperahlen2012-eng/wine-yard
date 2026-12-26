@@ -1,0 +1,141 @@
+#include "Game/WYGame.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "Kismet/KismetMaterialLibrary.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogWineYard, Log, All);
+
+UWYGame* UWYGame::Get(const UObject* Context)
+{
+	const UWorld* World = Context ? Context->GetWorld() : nullptr;
+	return World ? World->GetSubsystem<UWYGame>() : nullptr;
+}
+
+void UWYGame::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	Sim = MakeUnique<wy::Sim>(FPlatformTime::Cycles() | 1u);
+}
+
+bool UWYGame::DoesSupportWorldType(const EWorldType::Type Type) const { return Type == EWorldType::Game || Type == EWorldType::PIE; }
+TStatId UWYGame::GetStatId() const { RETURN_QUICK_DECLARE_CYCLE_STAT(UWYGame, STATGROUP_Tickables); }
+
+void UWYGame::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	// A hitch must not make the estate jump ahead.
+	if (Speed > 0.f) Sim->advance(FMath::Min(DeltaTime, 0.1f) * Speed);
+
+	if (!Sim->notes.empty())
+	{
+		const std::vector<wy::Note> Notes = MoveTemp(Sim->notes);
+		Sim->notes.clear();
+		for (const wy::Note& Note : Notes) OnNote.Broadcast(Note);
+	}
+	if (SeenRevision != Sim->plotRevision)
+	{
+		SeenRevision = Sim->plotRevision;
+		OnPlotsChanged.Broadcast();
+	}
+	if (SeenDay != Sim->day)
+	{
+		SeenDay = Sim->day;
+		OnNewDay.Broadcast();
+	}
+}
+
+bool UWYGame::Try(const std::string& Reason)
+{
+	if (Reason.empty()) return true;
+	OnRefused.Broadcast(Text(Reason));
+	return false;
+}
+
+void UWYGame::Select(const FWYSelection& NewSelection)
+{
+	if (Selection == NewSelection) return;
+	Selection = NewSelection;
+	OnSelectionChanged.Broadcast();
+}
+
+void UWYGame::SetTool(const FWYTool& NewTool)
+{
+	Tool = NewTool;
+	OnToolChanged.Broadcast();
+}
+
+bool UWYGame::UseTool(int32 Plot)
+{
+	switch (Tool.Kind)
+	{
+	case FWYTool::EKind::Task: return Try(Sim->order(Tool.Task, Plot, Tool.Variety, Tool.bCutting));
+	case FWYTool::EKind::Drip: return Try(Sim->buyDrip(Plot));
+	case FWYTool::EKind::BuyLand:
+		return Plot >= 0 && Try(Sim->buyTile(Plot % wy::GridPlots / wy::PlotsPerTile, Plot / wy::GridPlots / wy::PlotsPerTile));
+	default: return false;
+	}
+}
+
+void UWYGame::NewGame()
+{
+	*Sim = wy::Sim(FPlatformTime::Cycles() | 1u);
+	Selection = FWYSelection();
+	SeenRevision = Sim->plotRevision - 1;
+	SeenDay = -1;
+	OnLoaded.Broadcast();
+}
+
+FString UWYGame::SavePath(const FString& Slot) { return FPaths::ProjectSavedDir() / TEXT("SaveGames") / (Slot + TEXT(".wijn")); }
+bool UWYGame::HasSave(const FString& Slot) const { return IFileManager::Get().FileExists(*SavePath(Slot)); }
+
+bool UWYGame::SaveGame(const FString& Slot)
+{
+	return FFileHelper::SaveStringToFile(Text(Sim->save()), *SavePath(Slot), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+}
+
+bool UWYGame::LoadGame(const FString& Slot)
+{
+	TArray<uint8> Bytes;
+	if (!FFileHelper::LoadFileToArray(Bytes, *SavePath(Slot))) return false;
+	if (!Sim->load(std::string(reinterpret_cast<const char*>(Bytes.GetData()), Bytes.Num())))
+	{
+		OnRefused.Broadcast(TEXT("Dit opgeslagen spel is beschadigd."));
+		return false;
+	}
+	Selection = FWYSelection();
+	OnLoaded.Broadcast();
+	return true;
+}
+
+FVector UWYGame::ToWorld(float X, float Y, float Height)
+{
+	return FVector(X * 100.0, Y * 100.0, (wy::terrainHeight(X, Y) + Height) * 100.0);
+}
+
+template <class T> static T* LoadNamed(const TCHAR* Folder, const FString& Name)
+{
+	static TSet<FString> Missing;
+	const FString Path = FString::Printf(TEXT("/Game/Generated/%s/%s.%s"), Folder, *Name, *Name);
+	if (Missing.Contains(Path)) return nullptr;
+	T* Asset = LoadObject<T>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Asset)
+	{
+		Missing.Add(Path);
+		UE_LOG(LogWineYard, Warning, TEXT("Missing asset %s. Run Tools/setup.bat."), *Path);
+	}
+	return Asset;
+}
+UStaticMesh* UWYGame::Mesh(const FString& Name) { return LoadNamed<UStaticMesh>(TEXT("Meshes"), Name); }
+UMaterialInterface* UWYGame::Material(const FString& Name) { return LoadNamed<UMaterialInterface>(TEXT("Materials"), TEXT("MI_") + Name); }
+
+void UWYGame::SetWorldScalar(FName Name, float Value) const
+{
+	static TWeakObjectPtr<UMaterialParameterCollection> Collection;
+	if (!Collection.IsValid()) Collection = LoadNamed<UMaterialParameterCollection>(TEXT("Materials"), TEXT("MPC_World"));
+	if (Collection.IsValid()) UKismetMaterialLibrary::SetScalarParameterValue(GetWorld(), Collection.Get(), Name, Value);
+}
