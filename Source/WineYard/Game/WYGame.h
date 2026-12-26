@@ -50,6 +50,7 @@ public:
 	FWYNoteSignal OnNote;              // news, letters and results of the rules
 	FWYSignal OnPlotsChanged;          // a plot, tile, building or upgrade looks different now
 	FWYSignal OnNewDay;
+	FWYSignal OnAdvanced;              // right after the rules moved on; not sent while paused
 	FWYSignal OnLoaded;                // a new or saved game has replaced the state
 	FWYSignal OnSelectionChanged;
 	FWYSignal OnToolChanged;
@@ -69,6 +70,13 @@ public:
 	bool SaveGame(const FString& Slot = TEXT("domaine"));
 	bool LoadGame(const FString& Slot = TEXT("domaine"));
 	bool HasSave(const FString& Slot = TEXT("domaine")) const;
+
+	/**
+	 * Lets a part of the game keep its own text in the save file. Call it in BeginPlay.
+	 * Read gets an empty string for a new game, and for a save that has nothing under this name.
+	 * It runs before OnLoaded.
+	 */
+	void RegisterSaved(const FString& Name, TFunction<std::string()> Write, TFunction<void(const std::string&)> Read);
 
 	/** Metres in the rules to centimetres in the world, on the ground. */
 	static FVector ToWorld(float X, float Y, float Height = 0.f);
@@ -93,5 +101,7 @@ private:
 	FWYTool Tool;
 	uint32 SeenRevision = 0;
 	int32 SeenDay = -1;
+	struct FSaved { TFunction<std::string()> Write; TFunction<void(const std::string&)> Read; };
+	TMap<FString, FSaved> Saved;
 	static FString SavePath(const FString& Slot);
 };

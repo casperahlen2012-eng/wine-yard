@@ -7,6 +7,8 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include <cstdlib>
+#include <string>
 
 DEFINE_LOG_CATEGORY_STATIC(LogWineYard, Log, All);
 
@@ -29,7 +31,11 @@ void UWYGame::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	// A hitch must not make the estate jump ahead.
-	if (Speed > 0.f) Sim->advance(FMath::Min(DeltaTime, 0.1f) * Speed);
+	if (Speed > 0.f)
+	{
+		Sim->advance(FMath::Min(DeltaTime, 0.1f) * Speed);
+		OnAdvanced.Broadcast();
+	}
 
 	if (!Sim->notes.empty())
 	{
@@ -87,25 +93,54 @@ void UWYGame::NewGame()
 	Selection = FWYSelection();
 	SeenRevision = Sim->plotRevision - 1;
 	SeenDay = -1;
+	for (const TPair<FString, FSaved>& Part : Saved) Part.Value.Read(std::string());
 	OnLoaded.Broadcast();
+}
+
+void UWYGame::RegisterSaved(const FString& Name, TFunction<std::string()> Write, TFunction<void(const std::string&)> Read)
+{
+	Saved.Add(Name, { MoveTemp(Write), MoveTemp(Read) });
 }
 
 FString UWYGame::SavePath(const FString& Slot) { return FPaths::ProjectSavedDir() / TEXT("SaveGames") / (Slot + TEXT(".wijn")); }
 bool UWYGame::HasSave(const FString& Slot) const { return IFileManager::Get().FileExists(*SavePath(Slot)); }
 
+// The file is a list of sections: name, length in bytes, content.
 bool UWYGame::SaveGame(const FString& Slot)
 {
-	return FFileHelper::SaveStringToFile(Text(Sim->save()), *SavePath(Slot), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	std::string Out;
+	auto Section = [&Out](const std::string& Name, const std::string& Body) { Out += Name + "\n" + std::to_string(Body.size()) + "\n" + Body + "\n"; };
+	Section("rules", Sim->save());
+	for (const TPair<FString, FSaved>& Part : Saved) Section(TCHAR_TO_UTF8(*Part.Key), Part.Value.Write());
+	return FFileHelper::SaveArrayToFile(TArrayView<const uint8>(reinterpret_cast<const uint8*>(Out.data()), Out.size()), *SavePath(Slot));
 }
 
 bool UWYGame::LoadGame(const FString& Slot)
 {
 	TArray<uint8> Bytes;
 	if (!FFileHelper::LoadFileToArray(Bytes, *SavePath(Slot))) return false;
-	if (!Sim->load(std::string(reinterpret_cast<const char*>(Bytes.GetData()), Bytes.Num())))
+	const std::string In(reinterpret_cast<const char*>(Bytes.GetData()), Bytes.Num());
+	TMap<FString, std::string> Sections;
+	for (size_t At = 0; At < In.size();)
+	{
+		const size_t NameEnd = In.find('\n', At);
+		const size_t SizeEnd = NameEnd == std::string::npos ? NameEnd : In.find('\n', NameEnd + 1);
+		if (SizeEnd == std::string::npos) break;
+		const size_t Size = std::strtoull(In.c_str() + NameEnd + 1, nullptr, 10);
+		if (Size > In.size() - SizeEnd - 1) break;
+		Sections.Add(Text(In.substr(At, NameEnd - At)), In.substr(SizeEnd + 1, Size));
+		At = SizeEnd + 1 + Size + 1;
+	}
+	const std::string* Rules = Sections.Find(TEXT("rules"));
+	if (!Rules || !Sim->load(*Rules))
 	{
 		OnRefused.Broadcast(TEXT("Dit opgeslagen spel is beschadigd."));
 		return false;
+	}
+	for (const TPair<FString, FSaved>& Part : Saved)
+	{
+		const std::string* Body = Sections.Find(Part.Key);
+		Part.Value.Read(Body ? *Body : std::string());
 	}
 	Selection = FWYSelection();
 	OnLoaded.Broadcast();

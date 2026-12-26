@@ -54,10 +54,21 @@ No Git LFS: keep every file under 25 MB. `.uasset` files are not committed; ever
 - `UWYGame::Mesh("SM_...")` and `Material("Slot")` load generated assets. Handle a null: a missing model must not crash.
 - Interface: Slate in C++. Input: Enhanced Input made in C++.
 - Clicks: pick by position with `wy::Sim::plotAt`, building footprints and worker positions. Actors need no tags.
-- `MPC_World` scalars that every material reads: `Autumn, Leaf, Wetness, Snow, Dryness, Wind`. `AWYSky` writes them with
-  `SetWorldScalar`.
+- `MPC_World` scalars that every material reads: `Autumn, Leaf, Wetness, Snow, Dryness, Wind, Frost, Night`. `AWYSky` writes them with
+  `SetWorldScalar`. It also sets the exposure; nobody else does. Full sun is about 10 lux, so lamps look right at 2 to 15 candela.
 - Who draws what: Vineyard draws plots, vines and field cover; Estate draws the house, barn and all buildings in the
   `Building` table (`SM_<Building>`); Equipment draws presses, tanks and barrels; Crew draws people, animals and tractors.
+
+- `UWYGame` is the only reader of `Sim.notes`; it sends each one through `OnNote`. After each step it sends `OnAdvanced`.
+- A part with its own state calls `Game->RegisterSaved("name", Write, Read)` in BeginPlay and is saved in the same file.
+- Vine rows run along X: 8 rows spaced over Y, 14 vines each. `AWYTerrain` shows the state of the ground (ploughed, wet)
+  in its material; `AWYVineyard` places everything that grows in a plot, weeds and brambles included.
+
+## Import scripts
+`Tools/Unreal/import_assets.py` imports every `SM_*.glb` in `Art/Models` and makes `MI_<Slot>` for every slot in the looks
+files. A part that needs more (skeletons, animations, its own material, sounds) adds `Tools/Unreal/<area>_setup.py`;
+`setup.bat` runs all of those afterwards, in alphabetical order. Write to `/Game/Generated/<Area>/`.
+Files that the game reads loose (fonts, icons) go in `Content/<Area>/`.
 
 ## On the PC
 `Tools\setup.bat` builds the editor target, imports `Art/` and makes the map. `Tools\play.bat` starts the game.
