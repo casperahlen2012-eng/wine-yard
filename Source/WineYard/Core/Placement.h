@@ -15,26 +15,13 @@ struct Pick
 	bool same(const Pick& o) const { return kind == o.kind && index == o.index; }
 };
 
-/// Where a building stands. `turn` counts quarter turns, clockwise from above.
-struct Site { float x = 0, y = 0; int turn = 0; };
-struct Box { float x, y, hx, hy, height; };
-
-/// The place a building gets when the player does not choose one.
-Site usualSite(Building b);
-std::vector<Site> usualSites();
-Box boxOf(Building b, const Site& s);
-Box houseBox();
-Box barnBox();
-
 /// `slack` in metres makes people easier to click from far away.
-Pick pick(const Sim& sim, const std::vector<Site>& sites, const Ray& ray, float slack = 0.4f);
+Pick pick(const Sim& sim, const Ray& ray, float slack = 0.4f);
 
 /// Whole metres, with the building inside one block of fields where that is close.
 Site snapSite(Building b, float x, float y, int turn);
-/// Empty when the building fits here, otherwise the reason in Dutch.
-std::string siteProblem(const Sim& sim, const std::vector<Site>& sites, Building b, const Site& s);
-/// Fields under a building.
-std::vector<int> plotsUnder(const Box& b);
+/// Rough height in metres, for picking and for the camera.
+float heightOf(Building b);
 
 /// All fields in the rectangle between two corners, nearest to the first corner first.
 std::vector<int> plotsBetween(float ax, float ay, float bx, float by);

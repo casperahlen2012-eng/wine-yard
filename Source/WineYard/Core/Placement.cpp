@@ -1,34 +1,19 @@
 #include "Placement.h"
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 
 namespace wy
 {
 static constexpr float DripCost = 140.f;           // the same as in Sim::buyDrip
 
-Box houseBox() { return {62, 0, 7, 13.5f, 11}; }   // the same as in WineSim.cpp
-Box barnBox() { return {42, -29, 9, 6, 7}; }
+static constexpr float HouseHeight = 11.f, BarnHeight = 7.f;
 
-static float heightOf(Building b)
+float heightOf(Building b)
 {
 	static const float h[] = {7, 6, 7.5f, 11, 6, 5, 1.5f, 1.6f, 6, 2, 3};
 	static_assert(sizeof h / sizeof h[0] == (int)Building::Count, "give every building a height");
 	return h[(int)b];
-}
-
-Site usualSite(Building b) { return {info(b).x, info(b).y, 0}; }
-std::vector<Site> usualSites()
-{
-	std::vector<Site> all;
-	for (int b = 0; b < (int)Building::Count; b++) all.push_back(usualSite((Building)b));
-	return all;
-}
-Box boxOf(Building b, const Site& s)
-{
-	const BuildingInfo& i = info(b);
-	return s.turn & 1 ? Box{s.x, s.y, i.halfY, i.halfX, heightOf(b)} : Box{s.x, s.y, i.halfX, i.halfY, heightOf(b)};
 }
 
 /// Distance along the ray to an upright box, or -1.
@@ -47,7 +32,7 @@ static float hitBox(const Ray& r, float x, float y, float z, float hx, float hy,
 	return enter <= leave ? enter : -1;
 }
 
-Pick pick(const Sim& sim, const std::vector<Site>& sites, const Ray& ray, float slack)
+Pick pick(const Sim& sim, const Ray& ray, float slack)
 {
 	Pick best;
 	float bestT = 1e9f;
@@ -68,11 +53,11 @@ Pick pick(const Sim& sim, const std::vector<Site>& sites, const Ray& ray, float 
 		best.kind = kind; best.index = index;
 		best.at = {ray.from.x + ray.dir.x * t, ray.from.y + ray.dir.y * t, ray.from.z + ray.dir.z * t};
 	};
-	auto solid = [&](PickKind kind, int index, const Box& b) { consider(kind, index, hitBox(ray, b.x, b.y, terrainHeight(b.x, b.y) - 0.5f, b.hx, b.hy, b.height + 0.5f)); };
-	solid(PickKind::House, 0, houseBox());
-	solid(PickKind::Barn, 0, barnBox());
+	auto solid = [&](PickKind kind, int index, const Footprint& f, float height) { consider(kind, index, hitBox(ray, f.x, f.y, terrainHeight(f.x, f.y) - 0.5f, f.halfX, f.halfY, height + 0.5f)); };
+	solid(PickKind::House, 0, Sim::houseFootprint(), HouseHeight);
+	solid(PickKind::Barn, 0, Sim::barnFootprint(), BarnHeight);
 	for (int b = 0; b < (int)Building::Count; b++)
-		if (sim.has((Building)b)) solid(PickKind::Building, b, boxOf((Building)b, sites[b]));
+		if (sim.has((Building)b)) solid(PickKind::Building, b, sim.footprint((Building)b), heightOf((Building)b));
 	for (int i = 0; i < (int)sim.workers.size(); i++)
 	{
 		const Worker& w = sim.workers[i];
@@ -84,22 +69,10 @@ Pick pick(const Sim& sim, const std::vector<Site>& sites, const Ray& ray, float 
 
 // ---------------------------------------------------------------- buildings
 
-std::vector<int> plotsUnder(const Box& b)
-{
-	std::vector<int> out;
-	for (int py = 0; py < GridPlots; py++) for (int px = 0; px < GridPlots; px++)
-	{
-		float x, y;
-		Sim::plotCentre(py * GridPlots + px, x, y);
-		if (std::fabs(x - b.x) < PlotSize * 0.5f + b.hx - 0.01f && std::fabs(y - b.y) < PlotSize * 0.5f + b.hy - 0.01f) out.push_back(py * GridPlots + px);
-	}
-	return out;
-}
-
 Site snapSite(Building b, float x, float y, int turn)
 {
 	Site s{std::round(x), std::round(y), ((turn % 4) + 4) % 4};
-	const Box box = boxOf(b, s);
+	const Footprint f = Sim::footprintAt(b, s);
 	auto inside = [](float v, float half)
 	{
 		// Keep the lanes between the fields free where the building fits in one field.
@@ -108,44 +81,8 @@ Site snapSite(Building b, float x, float y, int turn)
 		const float centre = (std::floor(v / PlotSize) + 0.5f) * PlotSize;
 		return std::fmin(std::fmax(v, centre - room), centre + room);
 	};
-	s.x = inside(s.x, box.hx); s.y = inside(s.y, box.hy);
+	s.x = inside(s.x, f.halfX); s.y = inside(s.y, f.halfY);
 	return s;
-}
-
-std::string siteProblem(const Sim& sim, const std::vector<Site>& sites, Building b, const Site& s)
-{
-	if (sim.has(b)) return "Dit gebouw staat er al.";
-	const Box box = boxOf(b, s);
-	for (float x : {box.x - box.hx, box.x + box.hx}) for (float y : {box.y - box.hy, box.y + box.hy})
-	{
-		const int tile = tileAt(x, y);
-		if (tile < 0 || !sim.owned(tile % GridTiles, tile / GridTiles)) return "Dit stuk grond is niet van jou.";
-	}
-	auto near = [&](const Box& o, float gap) { return std::fabs(box.x - o.x) < box.hx + o.hx + gap && std::fabs(box.y - o.y) < box.hy + o.hy + gap; };
-	if (near(houseBox(), 2.f)) return "Hier staat het wijnhuis.";
-	if (near(barnBox(), 2.f)) return "Hier staat de oude schuur.";
-	for (int o = 0; o < (int)Building::Count; o++)
-		if (sim.has((Building)o) && near(boxOf((Building)o, sites[o]), 1.5f)) return std::string("Te dicht bij: ") + info((Building)o).name + ".";
-	for (int p : plotsUnder(box))
-	{
-		if (sim.plots[p].planted()) return "Hier staan wijnstokken.";
-		if (sim.plots[p].state == PlotState::Overgrown) return "Ruim eerst het struikgewas.";
-		if (sim.jobForPlot(p)) return "Hier wordt al gewerkt.";
-	}
-	float low = 1e9f, high = -1e9f;
-	for (int i = 0; i < 25; i++)
-	{
-		const float h = terrainHeight(box.x + box.hx * ((float)(i % 5) * 0.5f - 1.f), box.y + box.hy * ((float)(i / 5) * 0.5f - 1.f));
-		low = std::fmin(low, h); high = std::fmax(high, h);
-	}
-	if (high - low > 1.2f) return "De grond is hier te steil.";
-	if (sim.money < info(b).cost)
-	{
-		char text[64];
-		std::snprintf(text, sizeof text, "Je hebt €%d nodig.", (int)std::lround(info(b).cost));
-		return text;
-	}
-	return "";
 }
 
 // ---------------------------------------------------------------- fields

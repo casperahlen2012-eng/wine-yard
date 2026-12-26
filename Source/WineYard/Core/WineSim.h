@@ -101,6 +101,10 @@ struct Contract
 struct Note { Tone tone = Tone::Info; std::string title, text; float x = 0, y = 0; bool located = false; };
 struct Goal { const char* title; const char* text; float reward; };
 
+/// Where a building stands. `turn` counts quarter turns, clockwise from above; an odd turn swaps the footprint.
+struct Site { float x = 0, y = 0; int turn = 0; };
+struct Footprint { float x = 0, y = 0, halfX = 0, halfY = 0; };
+
 struct AutoRules { bool water = false, weed = false, prune = false, spray = false, fertilize = false, harvest = false, winery = false; };
 
 class Sim
@@ -117,7 +121,9 @@ public:
 	std::string cancel(int plot);
 	std::string buyTile(int tx, int ty);
 	std::string buyDrip(int plot);
-	std::string build(Building b);
+	std::string build(Building b);                 // at the usual place, or a free place nearby when that is taken
+	std::string canBuildAt(Building b, float x, float y, int turn = 0) const;
+	std::string buildAt(Building b, float x, float y, int turn = 0);
 	std::string upgrade(Upgrade u);
 	std::string hire(int candidate);
 	std::string fire(int worker);
@@ -159,6 +165,11 @@ public:
 	float barrelUsed() const;
 	int workerLimit() const;
 	bool usesTractor(Task t) const;
+	Footprint footprint(Building b) const { return footprintAt(b, sites[(int)b]); }
+	static Footprint footprintAt(Building b, const Site& s);
+	static Footprint houseFootprint();
+	static Footprint barnFootprint();
+	static std::vector<int> plotsUnder(const Footprint& f);
 	const Job* jobForPlot(int plot) const;
 	const Job* jobById(int id) const;
 	const Goal* goal() const;
@@ -183,6 +194,7 @@ public:
 	std::vector<BottleLot> bottles;
 	std::vector<Contract> contracts;
 	std::vector<int> buildings, upgrades;
+	std::vector<Site> sites;                       // one per Building; the usual place until the player chooses
 	std::vector<float> marketIndex, demand;
 	std::vector<Weather> forecast;                 // [0] is today
 	float temperature = 14;

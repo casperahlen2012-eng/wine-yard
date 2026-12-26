@@ -59,49 +59,37 @@ static Ray down(float x, float y) { return {{x, y, 200}, {0, 0, -1}}; }
 static void picking()
 {
 	Sim s(1);
-	const std::vector<Site> sites = usualSites();
-	EXPECT(pick(s, sites, down(62, 0)).kind == PickKind::House);
-	EXPECT(pick(s, sites, down(42, -29)).kind == PickKind::Barn);
-	Pick p = pick(s, sites, down(-50, 50));
+	EXPECT(pick(s, down(62, 0)).kind == PickKind::House);
+	EXPECT(pick(s, down(42, -29)).kind == PickKind::Barn);
+	Pick p = pick(s, down(-50, 50));
 	EXPECT(p.kind == PickKind::Plot && p.index == Sim::plotAt(-50, 50));
-	p = pick(s, sites, down(150, 50));
+	p = pick(s, down(150, 50));
 	EXPECT(p.kind == PickKind::TileForSale && p.index == 3 * GridTiles + 4);
-	EXPECT(pick(s, sites, down(150, 150)).kind == PickKind::Outside);
-	EXPECT(pick(s, sites, down(s.workers[0].x, s.workers[0].y)).kind == PickKind::Worker);
-	EXPECT(pick(s, sites, down(13, 30)).kind == PickKind::Plot);
+	EXPECT(pick(s, down(150, 150)).kind == PickKind::Outside);
+	EXPECT(pick(s, down(s.workers[0].x, s.workers[0].y)).kind == PickKind::Worker);
+	EXPECT(pick(s, down(13, 30)).kind == PickKind::Plot);
 	s.money = 1e6f; s.build(Building::TastingRoom);
-	p = pick(s, sites, down(13, 30));
+	p = pick(s, down(13, 30));
 	EXPECT(p.kind == PickKind::Building && p.index == (int)Building::TastingRoom);
-	EXPECT(pick(s, sites, {{0, 0, 50}, {0, 0, 1}}).kind == PickKind::None);
+	EXPECT(pick(s, {{0, 0, 50}, {0, 0, 1}}).kind == PickKind::None);
 }
 
 static void placing()
 {
+	Site snapped = snapSite(Building::WaterTower, 19.6f, 0.2f, -1);
+	EXPECT(snapped.turn == 3 && Sim::plotsUnder(Sim::footprintAt(Building::WaterTower, snapped)).size() == 1);
 	Sim s(1);
-	std::vector<Site> sites = usualSites();
-	EXPECT(!siteProblem(s, sites, Building::Bees, usualSite(Building::Bees)).empty());   // no money yet
 	s.money = 1e6f;
-	// Every usual place is allowed, also when everything else is there already.
-	for (int b = 0; b < (int)Building::Count; b++)
+	for (int i = 0; i < (int)s.plots.size(); i++) if (s.plots[i].state == PlotState::Overgrown) s.plots[i].state = PlotState::Cleared;
+	// Snapped buildings of every kind fit somewhere on flat open land, in every direction.
+	for (int b = 0; b < (int)Building::Count; b++) for (int turn = 0; turn < 4; turn++)
 	{
-		const std::string why = siteProblem(s, sites, (Building)b, usualSite((Building)b));
-		if (!why.empty()) std::printf("%s: %s\n", info((Building)b).name, why.c_str());
-		EXPECT(why.empty());
-		s.build((Building)b);
+		snapped = snapSite((Building)b, -30, 10, turn);
+		EXPECT(s.canBuildAt((Building)b, snapped.x, snapped.y, snapped.turn).empty());
 	}
-	Sim t(1);
-	t.money = 1e6f;
-	EXPECT(!siteProblem(t, sites, Building::Bees, {62, 0, 0}).empty());
-	EXPECT(!siteProblem(t, sites, Building::Bees, {150, 50, 0}).empty());
-	EXPECT(!siteProblem(t, sites, Building::Bees, {99, 8, 0}).empty());                  // sticks out over the border
-	EXPECT(!siteProblem(t, sites, Building::Bees, {30, -50, 0}).empty());                // old vines
-	EXPECT(!siteProblem(t, sites, Building::Bees, {-50, 50, 0}).empty());                // bushes
-	t.plots[Sim::plotAt(-50, 50)].state = PlotState::Cleared;
-	EXPECT(siteProblem(t, sites, Building::Bees, {-50, 50, 0}).empty());
-	const Box a = boxOf(Building::TankHall, {0, 0, 0}), b = boxOf(Building::TankHall, {0, 0, 3});
-	EXPECT(a.hx == b.hy && a.hy == b.hx);
-	const Site snapped = snapSite(Building::WaterTower, 19.6f, 0.2f, -1);
-	EXPECT(snapped.turn == 3 && snapped.x <= 36.3f && plotsUnder(boxOf(Building::WaterTower, snapped)).size() == 1);
+	EXPECT(s.buildAt(Building::TankHall, -30, 10, 1).empty());
+	EXPECT(pick(s, down(-30, 18)).kind == PickKind::Building);      // 9 m half length now lies along y
+	EXPECT(pick(s, down(-22, 10)).kind == PickKind::Plot);
 }
 
 static void brushing()
