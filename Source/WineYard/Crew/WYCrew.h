@@ -59,8 +59,6 @@ private:
 	UWYMachineComponent* AddMachine(FName Name);
 	UStaticMeshComponent* AddMesh(const FString& Name, USceneComponent* Parent);
 	UInstancedStaticMeshComponent* AddMany(class UStaticMesh* Mesh);
-	FTransform MachineAt(const wy::Machinery& M) const;
-	void ReadScene();                  // copies from the rules what the stage needs to know
 	void ShowPeople();
 	void ShowTractors();
 	void ShowProps();

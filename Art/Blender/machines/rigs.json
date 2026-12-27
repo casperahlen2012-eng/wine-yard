@@ -1,0 +1,3029 @@
+{
+ "Tool_Secateurs": {
+  "name": "Tool_Secateurs",
+  "triangles": 914,
+  "min": [
+   -0.0176,
+   -0.081,
+   -0.1129
+  ],
+  "max": [
+   0.0176,
+   0.081,
+   0.2117
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Secateurs",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Secateurs_New": {
+  "name": "Tool_Secateurs_New",
+  "triangles": 914,
+  "min": [
+   -0.0176,
+   -0.081,
+   -0.1129
+  ],
+  "max": [
+   0.0176,
+   0.081,
+   0.2117
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Secateurs_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Hoe": {
+  "name": "Tool_Hoe",
+  "triangles": 384,
+  "min": [
+   -0.1288,
+   -0.1283,
+   -1.1538
+  ],
+  "max": [
+   0.1288,
+   0.0291,
+   0.5813
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Hoe",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Hoe_New": {
+  "name": "Tool_Hoe_New",
+  "triangles": 480,
+  "min": [
+   -0.1288,
+   -0.1283,
+   -1.1538
+  ],
+  "max": [
+   0.1288,
+   0.0283,
+   0.5813
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Hoe_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Spade": {
+  "name": "Tool_Spade",
+  "triangles": 520,
+  "min": [
+   -0.135,
+   -0.0309,
+   -1.0068
+  ],
+  "max": [
+   0.135,
+   0.031,
+   0.2181
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Spade",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Spade_New": {
+  "name": "Tool_Spade_New",
+  "triangles": 616,
+  "min": [
+   -0.135,
+   -0.0305,
+   -1.0068
+  ],
+  "max": [
+   0.135,
+   0.0305,
+   0.2181
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Spade_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Scythe": {
+  "name": "Tool_Scythe",
+  "triangles": 812,
+  "min": [
+   -0.07,
+   -0.6604,
+   -0.9249
+  ],
+  "max": [
+   0.07,
+   0.0538,
+   0.6226
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Scythe",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Scythe_New": {
+  "name": "Tool_Scythe_New",
+  "triangles": 812,
+  "min": [
+   -0.07,
+   -0.6604,
+   -0.9249
+  ],
+  "max": [
+   0.07,
+   0.0538,
+   0.6226
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Scythe_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Rake": {
+  "name": "Tool_Rake",
+  "triangles": 596,
+  "min": [
+   -0.23,
+   -0.075,
+   -1.0536
+  ],
+  "max": [
+   0.23,
+   0.0291,
+   0.5813
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Rake",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Rake_New": {
+  "name": "Tool_Rake_New",
+  "triangles": 692,
+  "min": [
+   -0.23,
+   -0.075,
+   -1.0536
+  ],
+  "max": [
+   0.23,
+   0.0283,
+   0.5813
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Rake_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_WateringCan": {
+  "name": "Tool_WateringCan",
+  "triangles": 1480,
+  "min": [
+   -0.1396,
+   -0.3917,
+   -0.39
+  ],
+  "max": [
+   0.1396,
+   0.1429,
+   0.01
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_WateringCan",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {
+   "Water": {
+    "part": "body",
+    "at": [
+     0.0,
+     -0.38,
+     -0.08
+    ]
+   }
+  }
+ },
+ "Tool_WateringCan_New": {
+  "name": "Tool_WateringCan_New",
+  "triangles": 1480,
+  "min": [
+   -0.1396,
+   -0.3917,
+   -0.39
+  ],
+  "max": [
+   0.1396,
+   0.1429,
+   0.01
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_WateringCan_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {
+   "Water": {
+    "part": "body",
+    "at": [
+     0.0,
+     -0.38,
+     -0.08
+    ]
+   }
+  }
+ },
+ "Tool_Sprayer": {
+  "name": "Tool_Sprayer",
+  "triangles": 1760,
+  "min": [
+   -0.1665,
+   -0.6382,
+   -0.3687
+  ],
+  "max": [
+   0.2699,
+   0.2165,
+   0.2325
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Sprayer",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {
+   "Water": {
+    "part": "body",
+    "at": [
+     0.22,
+     -0.64,
+     -0.36
+    ]
+   }
+  }
+ },
+ "Tool_Sprayer_New": {
+  "name": "Tool_Sprayer_New",
+  "triangles": 1760,
+  "min": [
+   -0.1665,
+   -0.6382,
+   -0.3687
+  ],
+  "max": [
+   0.2699,
+   0.2165,
+   0.2325
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Sprayer_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {
+   "Water": {
+    "part": "body",
+    "at": [
+     0.22,
+     -0.64,
+     -0.36
+    ]
+   }
+  }
+ },
+ "Tool_SeedBag": {
+  "name": "Tool_SeedBag",
+  "triangles": 864,
+  "min": [
+   -0.145,
+   -0.114,
+   -0.33
+  ],
+  "max": [
+   0.145,
+   0.11,
+   0.022
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_SeedBag",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_SeedBag_New": {
+  "name": "Tool_SeedBag_New",
+  "triangles": 864,
+  "min": [
+   -0.145,
+   -0.114,
+   -0.33
+  ],
+  "max": [
+   0.145,
+   0.11,
+   0.022
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_SeedBag_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Bucket": {
+  "name": "Tool_Bucket",
+  "triangles": 500,
+  "min": [
+   -0.153,
+   -0.1485,
+   -0.46
+  ],
+  "max": [
+   0.153,
+   0.1485,
+   0.016
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Bucket",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Bucket_New": {
+  "name": "Tool_Bucket_New",
+  "triangles": 500,
+  "min": [
+   -0.153,
+   -0.1485,
+   -0.46
+  ],
+  "max": [
+   0.153,
+   0.1485,
+   0.016
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Bucket_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Crate": {
+  "name": "Tool_Crate",
+  "triangles": 748,
+  "min": [
+   -0.2696,
+   -0.1799,
+   -0.2175
+  ],
+  "max": [
+   0.2698,
+   0.1793,
+   0.0275
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Crate",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Crate_New": {
+  "name": "Tool_Crate_New",
+  "triangles": 748,
+  "min": [
+   -0.267,
+   -0.177,
+   -0.2175
+  ],
+  "max": [
+   0.267,
+   0.177,
+   0.0275
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Crate_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_CrateFull": {
+  "name": "Tool_CrateFull",
+  "triangles": 2428,
+  "min": [
+   -0.2696,
+   -0.1799,
+   -0.2175
+  ],
+  "max": [
+   0.2698,
+   0.1793,
+   0.1216
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_CrateFull",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_CrateFull_New": {
+  "name": "Tool_CrateFull_New",
+  "triangles": 2428,
+  "min": [
+   -0.267,
+   -0.177,
+   -0.2175
+  ],
+  "max": [
+   0.267,
+   0.177,
+   0.1287
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_CrateFull_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Basket": {
+  "name": "Tool_Basket",
+  "triangles": 5156,
+  "min": [
+   -0.217,
+   -0.1526,
+   -0.31
+  ],
+  "max": [
+   0.217,
+   0.317,
+   0.262
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Basket",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Basket_New": {
+  "name": "Tool_Basket_New",
+  "triangles": 5156,
+  "min": [
+   -0.217,
+   -0.1526,
+   -0.31
+  ],
+  "max": [
+   0.217,
+   0.317,
+   0.262
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Basket_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_BasketFull": {
+  "name": "Tool_BasketFull",
+  "triangles": 6364,
+  "min": [
+   -0.217,
+   -0.1526,
+   -0.31
+  ],
+  "max": [
+   0.217,
+   0.317,
+   0.3384
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_BasketFull",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_BasketFull_New": {
+  "name": "Tool_BasketFull_New",
+  "triangles": 6364,
+  "min": [
+   -0.217,
+   -0.1526,
+   -0.31
+  ],
+  "max": [
+   0.217,
+   0.317,
+   0.3384
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_BasketFull_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "Tool_Wheelbarrow": {
+  "name": "Tool_Wheelbarrow",
+  "triangles": 1848,
+  "min": [
+   -0.31,
+   -1.45,
+   -0.62
+  ],
+  "max": [
+   0.31,
+   0.0179,
+   0.1
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Wheelbarrow",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Wheel",
+    "mesh": "SM_Tool_Wheelbarrow_Wheel",
+    "parent": "body",
+    "at": [
+     0.0,
+     -1.24,
+     -0.41
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.21
+   }
+  ],
+  "sockets": {
+   "Load": {
+    "part": "body",
+    "at": [
+     0.0,
+     -0.75,
+     0.0
+    ]
+   }
+  }
+ },
+ "Tool_Wheelbarrow_New": {
+  "name": "Tool_Wheelbarrow_New",
+  "triangles": 1848,
+  "min": [
+   -0.31,
+   -1.45,
+   -0.62
+  ],
+  "max": [
+   0.31,
+   0.0179,
+   0.1
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_Wheelbarrow_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Wheel",
+    "mesh": "SM_Tool_Wheelbarrow_New_Wheel",
+    "parent": "body",
+    "at": [
+     0.0,
+     -1.24,
+     -0.41
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.21
+   }
+  ],
+  "sockets": {
+   "Load": {
+    "part": "body",
+    "at": [
+     0.0,
+     -0.75,
+     0.0
+    ]
+   }
+  }
+ },
+ "Tool_HorsePlough": {
+  "name": "Tool_HorsePlough",
+  "triangles": 2140,
+  "min": [
+   -0.2632,
+   -1.765,
+   -0.85
+  ],
+  "max": [
+   0.4233,
+   0.0409,
+   0.0407
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_HorsePlough",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Wheel",
+    "mesh": "SM_Tool_HorsePlough_Wheel",
+    "parent": "body",
+    "at": [
+     0.0,
+     -1.47,
+     -0.7
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.15
+   }
+  ],
+  "sockets": {
+   "Tow": {
+    "part": "body",
+    "at": [
+     0.0,
+     -1.75,
+     -0.39
+    ]
+   }
+  }
+ },
+ "Tool_HorsePlough_New": {
+  "name": "Tool_HorsePlough_New",
+  "triangles": 2140,
+  "min": [
+   -0.2632,
+   -1.765,
+   -0.85
+  ],
+  "max": [
+   0.4233,
+   0.0409,
+   0.0407
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Tool_HorsePlough_New",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Wheel",
+    "mesh": "SM_Tool_HorsePlough_New_Wheel",
+    "parent": "body",
+    "at": [
+     0.0,
+     -1.47,
+     -0.7
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.15
+   }
+  ],
+  "sockets": {
+   "Tow": {
+    "part": "body",
+    "at": [
+     0.0,
+     -1.75,
+     -0.39
+    ]
+   }
+  }
+ },
+ "TractorOldWreck": {
+  "name": "TractorOldWreck",
+  "triangles": 15668,
+  "min": [
+   -1.2852,
+   -0.9473,
+   -0.0078
+  ],
+  "max": [
+   1.4078,
+   1.21,
+   1.9515
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_TractorOldWreck",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "SteeringWheel",
+    "mesh": "SM_TractorOldWreck_SteeringWheel",
+    "parent": "body",
+    "at": [
+     -0.24,
+     0.0,
+     1.36
+    ],
+    "motion": "steer",
+    "axis": [
+     -0.7071,
+     0.0,
+     0.7071
+    ]
+   },
+   {
+    "name": "Lift",
+    "mesh": "SM_TractorOldWreck_Lift",
+    "parent": "body",
+    "at": [
+     -0.82,
+     0.0,
+     0.42
+    ],
+    "motion": "hinge",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits": [
+     -4,
+     42
+    ]
+   },
+   {
+    "name": "WheelRL",
+    "mesh": "SM_TractorOldWreck_WheelRL",
+    "parent": "body",
+    "at": [
+     -0.56,
+     -0.52,
+     0.62
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.62
+   },
+   {
+    "name": "KnuckleL",
+    "mesh": "SM_TractorOldWreck_KnuckleL",
+    "parent": "body",
+    "at": [
+     0.86,
+     -0.34,
+     0.35
+    ],
+    "motion": "steer",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -40,
+     40
+    ]
+   },
+   {
+    "name": "WheelFL",
+    "mesh": "SM_TractorOldWreck_WheelFL",
+    "parent": "KnuckleL",
+    "at": [
+     0.0,
+     -0.12,
+     0.0
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.35
+   },
+   {
+    "name": "WheelRR",
+    "mesh": "SM_TractorOldWreck_WheelRR",
+    "parent": "body",
+    "at": [
+     -0.56,
+     0.52,
+     0.62
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.62
+   },
+   {
+    "name": "KnuckleR",
+    "mesh": "SM_TractorOldWreck_KnuckleR",
+    "parent": "body",
+    "at": [
+     0.86,
+     0.34,
+     0.35
+    ],
+    "motion": "steer",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -40,
+     40
+    ]
+   }
+  ],
+  "sockets": {
+   "HeadlampR": {
+    "part": "body",
+    "at": [
+     1.0,
+     0.37,
+     1.14
+    ]
+   },
+   "HeadlampL": {
+    "part": "body",
+    "at": [
+     1.0,
+     -0.37,
+     1.14
+    ]
+   },
+   "Exhaust": {
+    "part": "body",
+    "at": [
+     0.42,
+     0.16,
+     1.94
+    ]
+   },
+   "Driver": {
+    "part": "body",
+    "at": [
+     -0.62,
+     0.0,
+     1.09
+    ]
+   },
+   "SteeringWheelCentre": {
+    "part": "body",
+    "at": [
+     -0.24,
+     0.0,
+     1.36
+    ]
+   },
+   "Hitch": {
+    "part": "Lift",
+    "at": [
+     -0.42,
+     0.0,
+     0.0
+    ]
+   },
+   "RearAxle": {
+    "part": "body",
+    "at": [
+     -0.56,
+     0.0,
+     0.0
+    ]
+   },
+   "FrontAxle": {
+    "part": "body",
+    "at": [
+     0.86,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "TractorOld": {
+  "name": "TractorOld",
+  "triangles": 12918,
+  "min": [
+   -1.2852,
+   -0.72,
+   0.0
+  ],
+  "max": [
+   1.21,
+   0.72,
+   1.9515
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_TractorOld",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "SteeringWheel",
+    "mesh": "SM_TractorOld_SteeringWheel",
+    "parent": "body",
+    "at": [
+     -0.24,
+     0.0,
+     1.36
+    ],
+    "motion": "steer",
+    "axis": [
+     -0.7071,
+     0.0,
+     0.7071
+    ]
+   },
+   {
+    "name": "Lift",
+    "mesh": "SM_TractorOld_Lift",
+    "parent": "body",
+    "at": [
+     -0.82,
+     0.0,
+     0.42
+    ],
+    "motion": "hinge",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits": [
+     -4,
+     42
+    ]
+   },
+   {
+    "name": "WheelRL",
+    "mesh": "SM_TractorOld_WheelRL",
+    "parent": "body",
+    "at": [
+     -0.56,
+     -0.52,
+     0.62
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.62
+   },
+   {
+    "name": "KnuckleL",
+    "mesh": "SM_TractorOld_KnuckleL",
+    "parent": "body",
+    "at": [
+     0.86,
+     -0.34,
+     0.35
+    ],
+    "motion": "steer",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -40,
+     40
+    ]
+   },
+   {
+    "name": "WheelFL",
+    "mesh": "SM_TractorOld_WheelFL",
+    "parent": "KnuckleL",
+    "at": [
+     0.0,
+     -0.12,
+     0.0
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.35
+   },
+   {
+    "name": "WheelRR",
+    "mesh": "SM_TractorOld_WheelRR",
+    "parent": "body",
+    "at": [
+     -0.56,
+     0.52,
+     0.62
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.62
+   },
+   {
+    "name": "KnuckleR",
+    "mesh": "SM_TractorOld_KnuckleR",
+    "parent": "body",
+    "at": [
+     0.86,
+     0.34,
+     0.35
+    ],
+    "motion": "steer",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -40,
+     40
+    ]
+   },
+   {
+    "name": "WheelFR",
+    "mesh": "SM_TractorOld_WheelFR",
+    "parent": "KnuckleR",
+    "at": [
+     0.0,
+     0.12,
+     0.0
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.35
+   }
+  ],
+  "sockets": {
+   "HeadlampR": {
+    "part": "body",
+    "at": [
+     1.0,
+     0.37,
+     1.14
+    ]
+   },
+   "HeadlampL": {
+    "part": "body",
+    "at": [
+     1.0,
+     -0.37,
+     1.14
+    ]
+   },
+   "Exhaust": {
+    "part": "body",
+    "at": [
+     0.42,
+     0.16,
+     1.94
+    ]
+   },
+   "Driver": {
+    "part": "body",
+    "at": [
+     -0.62,
+     0.0,
+     1.09
+    ]
+   },
+   "SteeringWheelCentre": {
+    "part": "body",
+    "at": [
+     -0.24,
+     0.0,
+     1.36
+    ]
+   },
+   "Hitch": {
+    "part": "Lift",
+    "at": [
+     -0.42,
+     0.0,
+     0.0
+    ]
+   },
+   "RearAxle": {
+    "part": "body",
+    "at": [
+     -0.56,
+     0.0,
+     0.0
+    ]
+   },
+   "FrontAxle": {
+    "part": "body",
+    "at": [
+     0.86,
+     0.0,
+     0.0
+    ]
+   },
+   "Beacon": {
+    "part": "body",
+    "at": [
+     -0.56,
+     0.52,
+     1.42
+    ]
+   }
+  }
+ },
+ "TractorModern": {
+  "name": "TractorModern",
+  "triangles": 13486,
+  "min": [
+   -1.3652,
+   -0.76,
+   0.0002
+  ],
+  "max": [
+   1.34,
+   0.76,
+   2.065
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_TractorModern",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "SteeringWheel",
+    "mesh": "SM_TractorModern_SteeringWheel",
+    "parent": "body",
+    "at": [
+     -0.17,
+     0.0,
+     1.34
+    ],
+    "motion": "steer",
+    "axis": [
+     -0.578,
+     0.0,
+     0.816
+    ]
+   },
+   {
+    "name": "Glass",
+    "mesh": "SM_TractorModern_Glass",
+    "parent": "body",
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Lift",
+    "mesh": "SM_TractorModern_Lift",
+    "parent": "body",
+    "at": [
+     -0.9,
+     0.0,
+     0.42
+    ],
+    "motion": "hinge",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits": [
+     -4,
+     42
+    ]
+   },
+   {
+    "name": "WheelRL",
+    "mesh": "SM_TractorModern_WheelRL",
+    "parent": "body",
+    "at": [
+     -0.66,
+     -0.57,
+     0.62
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.62
+   },
+   {
+    "name": "KnuckleL",
+    "mesh": "SM_TractorModern_KnuckleL",
+    "parent": "body",
+    "at": [
+     0.88,
+     -0.352,
+     0.45
+    ],
+    "motion": "steer",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -40,
+     40
+    ]
+   },
+   {
+    "name": "WheelFL",
+    "mesh": "SM_TractorModern_WheelFL",
+    "parent": "KnuckleL",
+    "at": [
+     0.0,
+     -0.168,
+     0.0
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.45
+   },
+   {
+    "name": "WheelRR",
+    "mesh": "SM_TractorModern_WheelRR",
+    "parent": "body",
+    "at": [
+     -0.66,
+     0.57,
+     0.62
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.62
+   },
+   {
+    "name": "KnuckleR",
+    "mesh": "SM_TractorModern_KnuckleR",
+    "parent": "body",
+    "at": [
+     0.88,
+     0.352,
+     0.45
+    ],
+    "motion": "steer",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -40,
+     40
+    ]
+   },
+   {
+    "name": "WheelFR",
+    "mesh": "SM_TractorModern_WheelFR",
+    "parent": "KnuckleR",
+    "at": [
+     0.0,
+     0.168,
+     0.0
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.45
+   }
+  ],
+  "sockets": {
+   "HeadlampR": {
+    "part": "body",
+    "at": [
+     1.22,
+     0.17,
+     1.02
+    ]
+   },
+   "HeadlampL": {
+    "part": "body",
+    "at": [
+     1.22,
+     -0.17,
+     1.02
+    ]
+   },
+   "Driver": {
+    "part": "body",
+    "at": [
+     -0.52,
+     0.0,
+     1.17
+    ]
+   },
+   "SteeringWheelCentre": {
+    "part": "body",
+    "at": [
+     -0.17,
+     0.0,
+     1.34
+    ]
+   },
+   "Beacon": {
+    "part": "body",
+    "at": [
+     -0.76,
+     0.26,
+     2.04
+    ]
+   },
+   "Exhaust": {
+    "part": "body",
+    "at": [
+     0.2,
+     0.42,
+     2.1
+    ]
+   },
+   "Hitch": {
+    "part": "Lift",
+    "at": [
+     -0.42,
+     0.0,
+     0.0
+    ]
+   },
+   "RearAxle": {
+    "part": "body",
+    "at": [
+     -0.66,
+     0.0,
+     0.0
+    ]
+   },
+   "FrontAxle": {
+    "part": "body",
+    "at": [
+     0.88,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "TractorRobot": {
+  "name": "TractorRobot",
+  "triangles": 12050,
+  "min": [
+   -1.4252,
+   -0.72,
+   0.0002
+  ],
+  "max": [
+   1.205,
+   0.72,
+   1.675
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_TractorRobot",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Lidar",
+    "mesh": "SM_TractorRobot_Lidar",
+    "parent": "body",
+    "at": [
+     0.78,
+     0.0,
+     1.62
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   {
+    "name": "Lift",
+    "mesh": "SM_TractorRobot_Lift",
+    "parent": "body",
+    "at": [
+     -0.96,
+     0.0,
+     0.42
+    ],
+    "motion": "hinge",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits": [
+     -4,
+     42
+    ]
+   },
+   {
+    "name": "WheelRL",
+    "mesh": "SM_TractorRobot_WheelRL",
+    "parent": "body",
+    "at": [
+     -0.68,
+     -0.56,
+     0.42
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.42
+   },
+   {
+    "name": "KnuckleL",
+    "mesh": "SM_TractorRobot_KnuckleL",
+    "parent": "body",
+    "at": [
+     0.68,
+     -0.392,
+     0.42
+    ],
+    "motion": "steer",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -40,
+     40
+    ]
+   },
+   {
+    "name": "WheelFL",
+    "mesh": "SM_TractorRobot_WheelFL",
+    "parent": "KnuckleL",
+    "at": [
+     0.0,
+     -0.168,
+     0.0
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.42
+   },
+   {
+    "name": "WheelRR",
+    "mesh": "SM_TractorRobot_WheelRR",
+    "parent": "body",
+    "at": [
+     -0.68,
+     0.56,
+     0.42
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.42
+   },
+   {
+    "name": "KnuckleR",
+    "mesh": "SM_TractorRobot_KnuckleR",
+    "parent": "body",
+    "at": [
+     0.68,
+     0.392,
+     0.42
+    ],
+    "motion": "steer",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -40,
+     40
+    ]
+   },
+   {
+    "name": "WheelFR",
+    "mesh": "SM_TractorRobot_WheelFR",
+    "parent": "KnuckleR",
+    "at": [
+     0.0,
+     0.168,
+     0.0
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.42
+   }
+  ],
+  "sockets": {
+   "Beacon": {
+    "part": "body",
+    "at": [
+     -0.96,
+     0.0,
+     1.27
+    ]
+   },
+   "HeadlampR": {
+    "part": "body",
+    "at": [
+     1.17,
+     0.3,
+     0.76
+    ]
+   },
+   "HeadlampL": {
+    "part": "body",
+    "at": [
+     1.17,
+     -0.3,
+     0.76
+    ]
+   },
+   "Hitch": {
+    "part": "Lift",
+    "at": [
+     -0.42,
+     0.0,
+     0.0
+    ]
+   },
+   "RearAxle": {
+    "part": "body",
+    "at": [
+     -0.68,
+     0.0,
+     0.0
+    ]
+   },
+   "FrontAxle": {
+    "part": "body",
+    "at": [
+     0.68,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "Harvester": {
+  "name": "Harvester",
+  "triangles": 18730,
+  "min": [
+   -1.5532,
+   -1.05,
+   -0.0025
+  ],
+  "max": [
+   1.5532,
+   1.05,
+   3.305
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Harvester",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "ShakerL",
+    "mesh": "SM_Harvester_ShakerL",
+    "parent": "body",
+    "at": [
+     0.6,
+     -0.4,
+     1.2
+    ],
+    "motion": "shake",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -8,
+     8
+    ]
+   },
+   {
+    "name": "KnuckleFL",
+    "mesh": "SM_Harvester_KnuckleFL",
+    "parent": "body",
+    "at": [
+     0.98,
+     -0.66,
+     0.55
+    ],
+    "motion": "steer",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -35,
+     35
+    ]
+   },
+   {
+    "name": "WheelFL",
+    "mesh": "SM_Harvester_WheelFL",
+    "parent": "KnuckleFL",
+    "at": [
+     0.0,
+     -0.19,
+     -0.05
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.5
+   },
+   {
+    "name": "KnuckleRL",
+    "mesh": "SM_Harvester_KnuckleRL",
+    "parent": "body",
+    "at": [
+     -0.98,
+     -0.66,
+     0.55
+    ]
+   },
+   {
+    "name": "WheelRL",
+    "mesh": "SM_Harvester_WheelRL",
+    "parent": "KnuckleRL",
+    "at": [
+     0.0,
+     -0.19,
+     -0.05
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.5
+   },
+   {
+    "name": "ShakerR",
+    "mesh": "SM_Harvester_ShakerR",
+    "parent": "body",
+    "at": [
+     0.6,
+     0.4,
+     1.2
+    ],
+    "motion": "shake",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -8,
+     8
+    ]
+   },
+   {
+    "name": "KnuckleFR",
+    "mesh": "SM_Harvester_KnuckleFR",
+    "parent": "body",
+    "at": [
+     0.98,
+     0.66,
+     0.55
+    ],
+    "motion": "steer",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -35,
+     35
+    ]
+   },
+   {
+    "name": "WheelFR",
+    "mesh": "SM_Harvester_WheelFR",
+    "parent": "KnuckleFR",
+    "at": [
+     0.0,
+     0.19,
+     -0.05
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.5
+   },
+   {
+    "name": "KnuckleRR",
+    "mesh": "SM_Harvester_KnuckleRR",
+    "parent": "body",
+    "at": [
+     -0.98,
+     0.66,
+     0.55
+    ]
+   },
+   {
+    "name": "WheelRR",
+    "mesh": "SM_Harvester_WheelRR",
+    "parent": "KnuckleRR",
+    "at": [
+     0.0,
+     0.19,
+     -0.05
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.5
+   },
+   {
+    "name": "Bin",
+    "mesh": "SM_Harvester_Bin",
+    "parent": "body",
+    "at": [
+     -1.3,
+     0.0,
+     2.2
+    ],
+    "motion": "hinge",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits": [
+     -55,
+     0
+    ]
+   },
+   {
+    "name": "Load",
+    "mesh": "SM_Harvester_Load",
+    "parent": "Bin",
+    "at": [
+     0.58,
+     0.0,
+     0.42
+    ],
+    "motion": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -0.38,
+     0
+    ]
+   },
+   {
+    "name": "SteeringWheel",
+    "mesh": "SM_Harvester_SteeringWheel",
+    "parent": "body",
+    "at": [
+     0.96,
+     0.0,
+     2.58
+    ],
+    "motion": "steer",
+    "axis": [
+     -0.4472,
+     0.0,
+     0.8944
+    ]
+   },
+   {
+    "name": "Glass",
+    "mesh": "SM_Harvester_Glass",
+    "parent": "body",
+    "at": [
+     0.78,
+     0.0,
+     2.12
+    ]
+   }
+  ],
+  "sockets": {
+   "Driver": {
+    "part": "body",
+    "at": [
+     0.68,
+     0.0,
+     2.41
+    ]
+   },
+   "SteeringWheelCentre": {
+    "part": "body",
+    "at": [
+     0.96,
+     0.0,
+     2.58
+    ]
+   },
+   "Beacon": {
+    "part": "body",
+    "at": [
+     0.5,
+     0.28,
+     3.28
+    ]
+   },
+   "Exhaust": {
+    "part": "body",
+    "at": [
+     -0.02,
+     -0.5,
+     2.9
+    ]
+   },
+   "HeadlampR": {
+    "part": "body",
+    "at": [
+     1.52,
+     0.66,
+     1.66
+    ]
+   },
+   "HeadlampL": {
+    "part": "body",
+    "at": [
+     1.52,
+     -0.66,
+     1.66
+    ]
+   },
+   "RearAxle": {
+    "part": "body",
+    "at": [
+     -0.98,
+     0.0,
+     0.0
+    ]
+   },
+   "FrontAxle": {
+    "part": "body",
+    "at": [
+     0.98,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "Plough": {
+  "name": "Plough",
+  "triangles": 2612,
+  "min": [
+   -1.4179,
+   -0.405,
+   -0.0004
+  ],
+  "max": [
+   0.03,
+   0.631,
+   0.895
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Plough",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Wheel",
+    "mesh": "SM_Plough_Wheel",
+    "parent": "body",
+    "at": [
+     -0.72,
+     -0.36,
+     0.19
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.19
+   }
+  ],
+  "sockets": {
+   "Hitch": {
+    "part": "body",
+    "at": [
+     0.0,
+     0.0,
+     0.42
+    ]
+   },
+   "Work": {
+    "part": "body",
+    "at": [
+     -0.7,
+     0.1,
+     0.0
+    ]
+   }
+  }
+ },
+ "Mulcher": {
+  "name": "Mulcher",
+  "triangles": 2132,
+  "min": [
+   -1.07,
+   -0.645,
+   0.0014
+  ],
+  "max": [
+   0.1818,
+   0.645,
+   0.895
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Mulcher",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Rotor",
+    "mesh": "SM_Mulcher_Rotor",
+    "parent": "body",
+    "at": [
+     -0.5,
+     0.0,
+     0.22
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.19
+   },
+   {
+    "name": "Roller",
+    "mesh": "SM_Mulcher_Roller",
+    "parent": "body",
+    "at": [
+     -0.98,
+     0.0,
+     0.09
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.09
+   }
+  ],
+  "sockets": {
+   "Hitch": {
+    "part": "body",
+    "at": [
+     0.0,
+     0.0,
+     0.42
+    ]
+   },
+   "Work": {
+    "part": "body",
+    "at": [
+     -0.5,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "Spreader": {
+  "name": "Spreader",
+  "triangles": 2258,
+  "min": [
+   -1.1161,
+   -0.54,
+   0.12
+  ],
+  "max": [
+   0.03,
+   0.54,
+   1.16
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Spreader",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Load",
+    "mesh": "SM_Spreader_Load",
+    "parent": "body",
+    "at": [
+     -0.58,
+     0.0,
+     0.98
+    ],
+    "motion": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -0.3,
+     0
+    ]
+   },
+   {
+    "name": "Disc",
+    "mesh": "SM_Spreader_Disc",
+    "parent": "body",
+    "at": [
+     -0.58,
+     0.0,
+     0.3
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   }
+  ],
+  "sockets": {
+   "Hitch": {
+    "part": "body",
+    "at": [
+     0.0,
+     0.0,
+     0.42
+    ]
+   },
+   "Work": {
+    "part": "body",
+    "at": [
+     -0.58,
+     0.0,
+     0.35
+    ]
+   }
+  }
+ },
+ "Sprayer": {
+  "name": "Sprayer",
+  "triangles": 6168,
+  "min": [
+   -2.22,
+   -0.7,
+   0.0
+  ],
+  "max": [
+   0.065,
+   0.7,
+   1.42
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Sprayer",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Fan",
+    "mesh": "SM_Sprayer_Fan",
+    "parent": "body",
+    "at": [
+     -2.06,
+     0.0,
+     0.9
+    ],
+    "motion": "spin",
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "WheelL",
+    "mesh": "SM_Sprayer_WheelL",
+    "parent": "body",
+    "at": [
+     -1.35,
+     -0.56,
+     0.36
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.36
+   },
+   {
+    "name": "WheelR",
+    "mesh": "SM_Sprayer_WheelR",
+    "parent": "body",
+    "at": [
+     -1.35,
+     0.56,
+     0.36
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.36
+   }
+  ],
+  "sockets": {
+   "Hitch": {
+    "part": "body",
+    "at": [
+     0.0,
+     0.0,
+     0.42
+    ]
+   },
+   "SprayL": {
+    "part": "body",
+    "at": [
+     -2.02,
+     -0.5,
+     1.02
+    ]
+   },
+   "SprayR": {
+    "part": "body",
+    "at": [
+     -2.02,
+     0.5,
+     1.02
+    ]
+   }
+  }
+ },
+ "Trailer": {
+  "name": "Trailer",
+  "triangles": 8836,
+  "min": [
+   -2.2125,
+   -0.83,
+   0.0
+  ],
+  "max": [
+   0.065,
+   0.83,
+   1.1688
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Trailer",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Bed",
+    "mesh": "SM_Trailer_Bed",
+    "parent": "body",
+    "at": [
+     -2.1,
+     0.0,
+     0.58
+    ],
+    "motion": "hinge",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits": [
+     -50,
+     0
+    ]
+   },
+   {
+    "name": "Load",
+    "mesh": "SM_Trailer_Load",
+    "parent": "Bed",
+    "at": [
+     0.75,
+     0.0,
+     0.32
+    ],
+    "motion": "slide",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -0.36,
+     0
+    ]
+   },
+   {
+    "name": "Tailgate",
+    "mesh": "SM_Trailer_Tailgate",
+    "parent": "Bed",
+    "at": [
+     -0.06,
+     0.0,
+     0.07
+    ],
+    "motion": "hinge",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits": [
+     -110,
+     0
+    ]
+   },
+   {
+    "name": "WheelL",
+    "mesh": "SM_Trailer_WheelL",
+    "parent": "body",
+    "at": [
+     -1.4,
+     -0.72,
+     0.36
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.36
+   },
+   {
+    "name": "WheelR",
+    "mesh": "SM_Trailer_WheelR",
+    "parent": "body",
+    "at": [
+     -1.4,
+     0.72,
+     0.36
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "radius": 0.36
+   }
+  ],
+  "sockets": {
+   "Hitch": {
+    "part": "body",
+    "at": [
+     0.0,
+     0.0,
+     0.42
+    ]
+   }
+  }
+ },
+ "PumpHand": {
+  "name": "PumpHand",
+  "triangles": 2320,
+  "min": [
+   -0.56,
+   -0.3,
+   -0.0078
+  ],
+  "max": [
+   0.5668,
+   0.3173,
+   1.25
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_PumpHand",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Handle",
+    "mesh": "SM_PumpHand_Handle",
+    "parent": "body",
+    "at": [
+     0.0,
+     0.0,
+     1.22
+    ],
+    "motion": "hinge",
+    "axis": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "limits": [
+     -25,
+     35
+    ]
+   }
+  ],
+  "sockets": {
+   "Water": {
+    "part": "body",
+    "at": [
+     0.34,
+     0.0,
+     0.6
+    ]
+   }
+  }
+ },
+ "RainBarrel": {
+  "name": "RainBarrel",
+  "triangles": 2888,
+  "min": [
+   -0.3493,
+   -0.3493,
+   0.0
+  ],
+  "max": [
+   0.454,
+   0.3493,
+   1.04
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_RainBarrel",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {
+   "Water": {
+    "part": "body",
+    "at": [
+     0.43,
+     0.0,
+     0.25
+    ]
+   }
+  }
+ },
+ "Sprinkler": {
+  "name": "Sprinkler",
+  "triangles": 1076,
+  "min": [
+   -0.3254,
+   -0.3749,
+   -0.01
+  ],
+  "max": [
+   0.6297,
+   0.2119,
+   1.2376
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_Sprinkler",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Head",
+    "mesh": "SM_Sprinkler_Head",
+    "parent": "body",
+    "at": [
+     0.0,
+     0.0,
+     1.1
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   }
+  ],
+  "sockets": {
+   "WaterA": {
+    "part": "Head",
+    "at": [
+     0.23,
+     0.055,
+     0.13
+    ]
+   },
+   "WaterB": {
+    "part": "Head",
+    "at": [
+     -0.23,
+     -0.055,
+     0.13
+    ]
+   }
+  }
+ },
+ "DripStation": {
+  "name": "DripStation",
+  "triangles": 3088,
+  "min": [
+   -0.75,
+   -0.563,
+   0.0
+  ],
+  "max": [
+   0.75,
+   0.4,
+   1.3
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_DripStation",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {
+   "Zone1": {
+    "part": "body",
+    "at": [
+     0.16,
+     -0.55,
+     0.03
+    ]
+   },
+   "Zone2": {
+    "part": "body",
+    "at": [
+     0.315,
+     -0.55,
+     0.03
+    ]
+   },
+   "Zone3": {
+    "part": "body",
+    "at": [
+     0.47,
+     -0.55,
+     0.03
+    ]
+   },
+   "Zone4": {
+    "part": "body",
+    "at": [
+     0.625,
+     -0.55,
+     0.03
+    ]
+   }
+  }
+ },
+ "DripHose": {
+  "name": "DripHose",
+  "triangles": 562,
+  "min": [
+   -1.0006,
+   -0.034,
+   0.0
+  ],
+  "max": [
+   1.0006,
+   0.048,
+   0.38
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_DripHose",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sockets": {}
+ },
+ "SprayDrone": {
+  "name": "SprayDrone",
+  "triangles": 2628,
+  "min": [
+   -0.7135,
+   -0.5552,
+   0.004
+  ],
+  "max": [
+   0.7135,
+   0.5552,
+   0.825
+  ],
+  "parts": [
+   {
+    "name": "body",
+    "mesh": "SM_SprayDrone",
+    "parent": null,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "name": "Rotor1",
+    "mesh": "SM_SprayDrone_Rotor1",
+    "parent": "body",
+    "at": [
+     0.4101,
+     0.4101,
+     0.79
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ]
+   },
+   {
+    "name": "Rotor2",
+    "mesh": "SM_SprayDrone_Rotor2",
+    "parent": "body",
+    "at": [
+     -0.4101,
+     0.4101,
+     0.79
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   {
+    "name": "Rotor3",
+    "mesh": "SM_SprayDrone_Rotor3",
+    "parent": "body",
+    "at": [
+     -0.4101,
+     -0.4101,
+     0.79
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     -1.0
+    ]
+   },
+   {
+    "name": "Rotor4",
+    "mesh": "SM_SprayDrone_Rotor4",
+    "parent": "body",
+    "at": [
+     0.4101,
+     -0.4101,
+     0.79
+    ],
+    "motion": "spin",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   }
+  ],
+  "sockets": {
+   "Spray1": {
+    "part": "body",
+    "at": [
+     0.4101,
+     0.4101,
+     0.56
+    ]
+   },
+   "Spray2": {
+    "part": "body",
+    "at": [
+     -0.4101,
+     0.4101,
+     0.56
+    ]
+   },
+   "Spray3": {
+    "part": "body",
+    "at": [
+     -0.4101,
+     -0.4101,
+     0.56
+    ]
+   },
+   "Spray4": {
+    "part": "body",
+    "at": [
+     0.4101,
+     -0.4101,
+     0.56
+    ]
+   }
+  }
+ }
+}

@@ -42,6 +42,7 @@ LOOKS = {
     "WoolDark": (None, 1, (0.05, 0.04, 0.035), 0.9, 0), "Solar": (None, 1, (0.01, 0.02, 0.06), 0.12, 0.3),
     "Net": (None, 1, (0.75, 0.75, 0.72), 0.9, 0, "still"), "Ground": (None, 1, (0.19, 0.36, 0.05), 0.95, 0), "Water": (None, 1, (0.02, 0.05, 0.05), 0.04, 0, "water"),
     "Lamp": (None, 1, (1.0, 0.78, 0.45), 0.4, 0, "glow"),
+    "GrapeBerry": (None, 1, (0.10, 0.02, 0.12), 0.4, 0), "Dandelion": (None, 1, (0.85, 0.55, 0.03), 0.7, 0, "still"),
     # A few lighter and darker pieces make a toy roof or wall lively.
     "RoofTileB": (None, 1, (0.78, 0.27, 0.09), 0.7, 0), "RoofTileC": (None, 1, (0.53, 0.13, 0.05), 0.7, 0), "WallStone": (None, 1, (0.62, 0.50, 0.34), 0.85, 0),
 }

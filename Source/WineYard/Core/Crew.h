@@ -165,7 +165,7 @@ private:
 
 /// Where somebody is after so many seconds of work in a field: metres from the middle of the tile.
 struct FieldPose { float x = 0, y = 0, heading = 0; bool still = false; };
-FieldPose fieldPose(Act a, bool tractor, bool straddles, bool vines, int track, int side, float seconds, float pace);
+FieldPose fieldPose(Act a, bool tractor, bool vines, int track, int side, float seconds, float pace);
 
 // ---------------------------------------------------------------- templates
 
