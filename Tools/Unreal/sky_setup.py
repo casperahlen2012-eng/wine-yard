@@ -63,11 +63,11 @@ float3 Pos = float3(Centre.xy + (Q - 0.5) * Size.xy, Ground);
 VIEW = """
 float Dist = distance(Cam, Pos);
 Keep *= smoothstep(200, 700, Dist);
-float3 View = (Cam - Pos) / max(Dist, 1);
+float3 ToCam = (Cam - Pos) / max(Dist, 1);
 """
 # How large it is: its own size, but never less than a few pixels.
 RAIN = PLACE + VIEW + """
-float3 Across = normalize(cross(Fall, View) + 1e-4);
+float3 Across = normalize(cross(Fall, ToCam) + 1e-4);
 float Wide = max(1.6, Dist * Pixel * 1.7), Long = max(45, Dist * 0.011) * (0.75 + 0.5 * RandB);
 return Pos + (Across * L.y * 0.01 * Wide + Fall * L.z * 0.01 * Long) * Keep - L;"""
 SNOW = PLACE + VIEW + """
@@ -163,8 +163,7 @@ def shadows():
 
 # ------------------------------------------------------------------ the lens
 def lens():
-    """Sharp around the point that the camera looks at and soft nearer and farther away, like a photo of a model
-    village. Also the rainbow, and the trembling air of a heat wave."""
+    """The rainbow, and the trembling air of a heat wave. The camera itself makes the soft edges of a miniature."""
     g = Graph("M_SkyLens", material_domain=unreal.MaterialDomain.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_SCENE_COLOR_BEFORE_BLOOM)
     here = g.node("SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0)
     depth = g.node("SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_SCENE_DEPTH)
@@ -173,20 +172,7 @@ float2 UV = GetDefaultSceneTextureUV(Parameters, 14);
 float D = max(Depth.r, 1);
 if (Shimmer > 0.01)
     UV += float2(sin(UV.y * 190 + Time * 5) + sin(UV.y * 73 - Time * 3.1), 0) * 0.00035 * Shimmer * saturate(D / Focus - 0.6);
-float Soft = smoothstep(0.09, 0.45, abs(1 - Focus / D)) * Blur;
 float3 C = SceneTextureLookup(UV, 14, true).rgb;
-if (Soft > 0.02)
-{
-    float Aspect = View.ViewSizeAndInvSize.y * View.ViewSizeAndInvSize.z;
-    float3 Sum = C; float W = 1;
-    for (int i = 1; i <= 28; i++)
-    {
-        float r = sqrt(i / 28.0), a = i * 2.39996;
-        float3 S = SceneTextureLookup(ClampSceneTextureUV(UV + float2(cos(a) * Aspect, sin(a)) * r * Soft * 0.0068, 14), 14, true).rgb;
-        Sum += S; W += 1;
-    }
-    C = Sum / W;
-}
 if (Rainbow > 0.01)
 {
     float3 Ray = normalize(P - Cam);
@@ -195,7 +181,7 @@ if (Rainbow > 0.01)
     C += Bow * Rainbow * Glow * 0.30 * saturate(D / 9000);
 }
 return C;""", 3, Here=(here, "Color"), Depth=(depth, "Color"), P=g.node("WorldPosition"), Cam=g.node("CameraPositionWS"), Time=g.node("Time"), Sun=g.vector("Sun", (0, 0, 1)),
-        Focus=g.scalar("Focus", 9000), Blur=g.scalar("Blur", 1), Shimmer=g.scalar("Shimmer"), Rainbow=g.scalar("Rainbow"), Glow=g.scalar("Glow", 1)))
+        Focus=g.scalar("Focus", 9000), Shimmer=g.scalar("Shimmer"), Rainbow=g.scalar("Rainbow"), Glow=g.scalar("Glow", 1)))
     g.done()
 
 # ------------------------------------------------------------------ models
