@@ -4,7 +4,7 @@ Everything here may be used in a commercial game. No sound needs a credit on scr
 with the game, for example in the credits menu or in a text file next to it.
 
 ## Composed and computed for this game
-All music (`music_*`) is composed in `make/music.py`. The songs of the small birds, the cuckoo and the dove (over a soft bed of recorded forest birds), most of the bees, the, cicadas, wind, tractors,
+All music (`music_*`) is composed in `make/music.py`. The songs of the small birds, the cuckoo and the dove (over a soft bed of recorded forest birds), most of the bees, the cicadas, wind, tractors,
 church bell, marimba and glockenspiel tones, corks, filling bottles and most thuds are computed in `make/effects.py`.
 
 ## Free recordings, CC0 1.0 (public domain)
