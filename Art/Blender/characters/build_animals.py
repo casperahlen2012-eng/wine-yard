@@ -34,7 +34,7 @@ def build(name):
     names, parents, rest, lengths = frames(a)
     v, tri, nor, uv = mesh.coat_mesh(a.body, a.step, a.low, a.high, None, a.triangles)
     picture, _, rough = mesh.paint(name, a.coat, v, tri, nor, uv, a.texture)
-    w = mesh.limit_weights(a.body.bones_at(v, names, sharp=5, soft=np.linalg.norm(a.high - a.low) * .008))
+    w = mesh.limit_weights(a.body.bones_at(v, names, sharp=4, soft=np.linalg.norm(a.high - a.low) * (.008 if animal_clips.is_bird(a) else .022)))
     parts = [mesh.Part("coat", v, tri, uv, w, "coat")]
     head = np.zeros(len(names))
     head[names.index("head")] = 1
