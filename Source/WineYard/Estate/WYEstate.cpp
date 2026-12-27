@@ -3,6 +3,30 @@
 #include "Engine/StaticMesh.h"
 #include "Game/WYGame.h"
 
+static FString ModelOf(const wy::Sim& Sim, const wy::Tile& Tile)
+{
+	switch (Tile.owned ? Tile.kind : wy::Kind::None)
+	{
+	case wy::Kind::House: return FString::Printf(TEXT("SM_House_%d"), Sim.level(wy::Upgrade::House));
+	case wy::Kind::Market: return TEXT("SM_Market");
+	case wy::Kind::Bees: return TEXT("SM_Bees");
+	case wy::Kind::WaterTower: return TEXT("SM_WaterTower");
+	case wy::Kind::Sheep: return TEXT("SM_SheepPen");
+	case wy::Kind::WorkerHouse: return TEXT("SM_WorkerHouse");
+	case wy::Kind::Orchard: return TEXT("SM_Orchard");
+	case wy::Kind::BarrelCellar: return TEXT("SM_BarrelCellar");
+	case wy::Kind::TractorBarn: return TEXT("SM_TractorBarn");
+	case wy::Kind::TankHall: return TEXT("SM_TankHall");
+	case wy::Kind::TastingRoom: return TEXT("SM_TastingRoom");
+	case wy::Kind::Nursery: return TEXT("SM_Nursery");
+	case wy::Kind::WindMachine: return TEXT("SM_WindMachine");
+	case wy::Kind::Chapel: return TEXT("SM_Chapel");
+	case wy::Kind::Solar: return TEXT("SM_Solar");
+	case wy::Kind::Castle: return TEXT("SM_Castle");
+	default: return FString();
+	}
+}
+
 AWYEstate::AWYEstate()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -14,66 +38,54 @@ void AWYEstate::BeginPlay()
 	Super::BeginPlay();
 	UWYGame* Game = UWYGame::Get(this);
 	if (!Game) return;
-	auto House = [Game] { return Game->GetSim().level(wy::Upgrade::House); };
+	Game->OnTilesChanged.AddWeakLambda(this, [this] { Refresh(true); });
+	Game->OnLoaded.AddWeakLambda(this, [this] { Refresh(false); });
+	Refresh(false);
+}
 
-	Add(TEXT("SM_House"), 62, 0, 0, [] { return true; });
-	Add(TEXT("SM_House_Decay"), 62, 0, 0, [House] { return House() == 0; });
-	Add(TEXT("SM_House_Shutters"), 62, 0, 0, [House] { return House() >= 1; });
-	Add(TEXT("SM_House_Flowers"), 62, 0, 0, [House] { return House() >= 2; });
-	Add(TEXT("SM_Grand_Garden"), 45, 0, 0, [House] { return House() >= 3; });
-	Add(TEXT("SM_Barn"), 42, -29, 0, [] { return true; });
-
-	static const TCHAR* Names[] = {
-		TEXT("SM_TankHall"), TEXT("SM_BarrelCellar"), TEXT("SM_WorkerHouse"), TEXT("SM_WaterTower"), TEXT("SM_TastingRoom"), TEXT("SM_Nursery"),
-		TEXT("SM_Bees"), TEXT("SM_SheepPen"), TEXT("SM_WeatherStation"), TEXT("SM_FrostGuard"), TEXT("SM_Solar") };
-	static_assert(UE_ARRAY_COUNT(Names) == int32(wy::Building::Count), "Every building needs a model name");
-	for (int32 b = 0; b < int32(wy::Building::Count); b++)
+void AWYEstate::Refresh(bool bPop)
+{
+	const wy::Sim& Sim = UWYGame::Get(this)->GetSim();
+	for (int32 i = 0; i < wy::TileCount; i++)
 	{
-		const wy::BuildingInfo& Info = wy::info(wy::Building(b));
-		Add(Names[b], Info.x, Info.y, 0, [Game, b] { return Game->GetSim().has(wy::Building(b)); });
+		const wy::Tile& Tile = Sim.tiles[i];
+		const FString Name = ModelOf(Sim, Tile);
+		FPiece* Old = Pieces.Find(i);
+		if (Old ? Old->Name == Name && Old->Turn == Tile.turn : Name.IsEmpty()) continue;
+		if (Old && Old->Component.IsValid()) Old->Component->DestroyComponent();
+		Pieces.Remove(i);
+		if (Name.IsEmpty()) continue;
+		FPiece Piece;
+		Piece.Name = Name;
+		Piece.Turn = Tile.turn;
+		Piece.Shown = bPop ? 0.f : 1.f;
+		if (UStaticMesh* Asset = UWYGame::Mesh(Name))
+		{
+			UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(this);
+			Component->SetStaticMesh(Asset);
+			Component->SetMobility(EComponentMobility::Movable);
+			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Component->SetupAttachment(RootComponent);
+			float X, Y;
+			wy::Sim::centre(i, X, Y);
+			Component->SetWorldLocationAndRotation(UWYGame::ToWorld(X, Y), FRotator(0, Tile.turn * 60.f, 0));
+			if (bPop) Component->SetRelativeScale3D(FVector(0.01f));
+			Component->RegisterComponent();
+			Piece.Component = Component;
+		}
+		Pieces.Add(i, MoveTemp(Piece));
 	}
-
-	Game->OnPlotsChanged.AddUObject(this, &AWYEstate::Refresh);
-	Game->OnLoaded.AddUObject(this, &AWYEstate::Jump);
-	Jump();
-}
-
-void AWYEstate::Add(const TCHAR* Mesh, float X, float Y, float Yaw, TFunction<bool()> Visible)
-{
-	UStaticMesh* Asset = UWYGame::Mesh(Mesh);
-	if (!Asset) return;
-	UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(this);
-	Component->SetStaticMesh(Asset);
-	Component->SetMobility(EComponentMobility::Movable);
-	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Component->SetupAttachment(RootComponent);
-	Component->SetWorldLocationAndRotation(UWYGame::ToWorld(X, Y), FRotator(0, Yaw, 0));
-	Component->RegisterComponent();
-	Pieces.Add({ Component, MoveTemp(Visible), 0.f });
-}
-
-void AWYEstate::Refresh() { bSettled = false; }
-
-void AWYEstate::Jump()
-{
-	for (FPiece& Piece : Pieces) Piece.Shown = Piece.Visible() ? 0.999f : 0.001f;
-	bSettled = false;
 }
 
 void AWYEstate::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	if (bSettled) return;
-	bSettled = true;
-	for (FPiece& Piece : Pieces)
+	for (auto& [Tile, Piece] : Pieces)
 	{
-		UStaticMeshComponent* Component = Piece.Component.Get();
-		if (!Component) continue;
-		const float Goal = Piece.Visible() ? 1.f : 0.f;
-		Piece.Shown = FMath::FInterpConstantTo(Piece.Shown, Goal, DeltaTime, Goal > 0.f ? 0.8f : 3.f);
-		if (Piece.Shown != Goal) bSettled = false;
-		Component->SetVisibility(Piece.Shown > 0.f);
-		const float Rise = FMath::InterpEaseOut(0.f, 1.f, Piece.Shown, 3.f);
-		Component->SetRelativeScale3D(FVector(1.f, 1.f, FMath::Max(Rise, 0.01f)));
+		if (Piece.Shown >= 1.f || !Piece.Component.IsValid()) continue;
+		Piece.Shown = FMath::Min(Piece.Shown + DeltaTime * 1.6f, 1.f);
+		// Springs up a little too far and settles, wide while it is still low.
+		const float T = Piece.Shown - 1.f, High = 1.f + T * T * (2.7f * T + 1.7f);
+		Piece.Component->SetRelativeScale3D(FVector(FMath::Clamp(1.6f - 0.6f * High, 0.6f, 1.2f), FMath::Clamp(1.6f - 0.6f * High, 0.6f, 1.2f), FMath::Max(High, 0.01f)));
 	}
 }
