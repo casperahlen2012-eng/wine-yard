@@ -36,16 +36,16 @@ static void check(uint32_t seed)
 	for (const Piece& p : coast(sim)) n[p.mesh]++;
 	EXPECT(n["SM_HexWall"] == wet && n["SM_HexBeach"] == wet);
 	// The four start tiles share five sides.
-	int shared = 0, alone = 0, open = 0;
+	int shared = 0, fences = 0;
 	for (int i = 0; i < TileCount; i++) if (Sim::valid(i) && sim.tiles[i].owned) for (int s = 0; s < 6; s++)
 	{
 		const int o = Sim::neighbour(i, s);
 		const bool both = o >= 0 && sim.tiles[o].owned;
 		shared += both;
-		if (sim.tiles[i].field()) (both ? open : alone)++;
+		fences += sim.tiles[i].field();
 	}
 	for (const Piece& p : pathsAndFences(sim)) n[p.mesh]++;
-	EXPECT(n["SM_HexPath"] * 2 == shared && n["SM_HexFence"] == alone && n["SM_HexFenceOpen"] == open && n["SM_HexPathEnd"] > n["SM_HexPath"]);
+	EXPECT(n["SM_HexPath"] * 2 == shared && n["SM_HexFence"] == fences && n["SM_HexPathEnd"] > n["SM_HexPath"]);
 
 	const auto over = bridges(sim);
 	EXPECT(!over.empty());

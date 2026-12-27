@@ -260,8 +260,8 @@ std::vector<Piece> pathsAndFences(const Sim& sim)
 			const bool shared = owned(sim, Sim::neighbour(i, s));
 			if (shared && s < 3) out.push_back({"SM_HexPath", x, y, 30.f + 60 * s, i});
 			if (shared) for (int c : {s, (s + 1) % 6}) if (done.insert(cornerKey(x, y, c)).second) out.push_back({"SM_HexPathEnd", x, y, 60.f * c, i});
-			// People enter a field halfway a side, through the opening.
-			if (sim.tiles[i].field()) out.push_back({shared ? "SM_HexFenceOpen" : "SM_HexFence", x, y, 30.f + 60 * s, i});
+			// People walk over the edges and enter a field halfway any side, so every fence has an opening there.
+			if (sim.tiles[i].field()) out.push_back({"SM_HexFence", x, y, 30.f + 60 * s, i});
 		}
 	}
 	return out;

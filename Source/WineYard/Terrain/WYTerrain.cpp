@@ -39,43 +39,50 @@ AWYTerrain::AWYTerrain()
 void AWYTerrain::BeginPlay()
 {
 	Super::BeginPlay();
-	Looks.SetNum(wy::HexCount);
-	Age.Init(AtRest, wy::HexCount);
+	Looks.SetNum(wy::TileCount);
+	Age.Init(AtRest, wy::TileCount);
 	MakeSea();
-	MakeCoast();
-	OnLoaded();
 	if (UWYGame* Game = UWYGame::Get(this))
 	{
-		Game->OnPlotsChanged.AddUObject(this, &AWYTerrain::OnRulesChanged);
+		OnLoaded();
+		Game->OnTilesChanged.AddUObject(this, &AWYTerrain::OnRulesChanged);
 		Game->OnNewDay.AddUObject(this, &AWYTerrain::OnRulesChanged);
 		Game->OnLoaded.AddUObject(this, &AWYTerrain::OnLoaded);
 	}
 }
 
-AWYTerrain::FLook AWYTerrain::LookOf(wy::Hex Hex) const
+AWYTerrain::FLook AWYTerrain::LookOf(int32 Tile) const
 {
-	// The start of the game, until the rules know hexagons.
+	const wy::Tile& T = UWYGame::Get(this)->GetSim().tiles[Tile];
 	FLook Result;
-	if (Hex == wy::Hex{ 0, 0 }) Result.Dress = wy::Dress::Garden;
-	else if (Hex == wy::Hex{ 0, 1 } || Hex == wy::Hex{ -1, 1 }) Result.Dress = wy::Dress::Field;
-	else if (Hex == wy::Hex{ -1, 0 }) Result.Dress = wy::Dress::Meadow;
+	Result.bOwned = T.owned;
+	if (T.owned) Result.Kind = T.kind;
+	Result.bRidges = T.field() && (T.state == wy::FieldState::Tilled || T.state == wy::FieldState::Planted);
+	// Drying takes longer than getting wet, so that a field does not flicker around one value.
+	Result.bWet = Result.bRidges && T.moisture > (Looks[Tile].bWet ? 0.7f : 0.85f);
 	return Result;
 }
 
 void AWYTerrain::OnRulesChanged() { Look(true); }
-void AWYTerrain::OnLoaded() { Look(false); }
+void AWYTerrain::OnLoaded()
+{
+	MakeCoast();
+	MapShore();
+	Look(false);
+}
 
 void AWYTerrain::Look(bool bPop)
 {
+	const wy::Sim& Sim = UWYGame::Get(this)->GetSim();
 	bool bChanged = !bPop;
-	for (int32 i = 0; i < wy::HexCount; i++)
+	for (int32 i = 0; i < wy::TileCount; i++)
 	{
-		const wy::Hex Hex = wy::hexFromIndex(i);
-		if (wy::hexIndex(Hex) < 0 || !wy::isLand(Hex)) continue;
-		const FLook Now = LookOf(Hex);
 		if (!bPop) Age[i] = AtRest;
+		if (!wy::isLand(Sim, i)) continue;
+		const FLook Now = LookOf(i);
 		if (Now == Looks[i]) continue;
-		if (bPop && Now.Dress != Looks[i].Dress) Age[i] = 0.f;     // water only changes the colour
+		// A new tile or building springs up; working the soil or watering it does not move the ground.
+		if (bPop && (Now.bOwned != Looks[i].bOwned || Now.Kind != Looks[i].Kind)) Age[i] = 0.f;
 		Looks[i] = Now;
 		bChanged = true;
 	}
@@ -105,24 +112,22 @@ void AWYTerrain::Tick(float DeltaTime)
 // Tiles that spring up have their own instances, so that the rest of the world does not have to be sent again.
 void AWYTerrain::Dress(bool bMovingOnly)
 {
+	const wy::Sim& Sim = UWYGame::Get(this)->GetSim();
 	FBatch Batch;
 	const auto Wanted = [&](int32 Tile) { return (Age[Tile] < PopTime) == bMovingOnly; };
 	const auto Rise = [&](int32 Tile) { return Spring(Age[Tile] / PopTime); };
-	for (int32 i = 0; i < wy::HexCount; i++)
+	for (int32 i = 0; i < wy::TileCount; i++)
 	{
-		const wy::Hex Hex = wy::hexFromIndex(i);
-		if (wy::hexIndex(Hex) < 0 || !wy::isLand(Hex) || !Wanted(i)) continue;
+		if (!Wanted(i) || !wy::isLand(Sim, i)) continue;
 		float X, Y;
-		wy::hexCentre(Hex, X, Y);
+		wy::Sim::centre(i, X, Y);
 		const float Up = Rise(i), Z = (Up - 1.f) * 1.6f;
-		const wy::Dress Kind = Looks[i].Dress;
-		Batch.FindOrAdd(Kind == wy::Dress::Wild ? TEXT("SM_HexWild") : TEXT("SM_HexGrass")).Add(At(X, Y, Z, 0, 1));
-		if (Kind == wy::Dress::Field) Batch.FindOrAdd(Looks[i].bWet ? WetField : FName(TEXT("SM_HexField"))).Add(At(X, Y, Z, 0, 1));
-		for (const wy::Scenery& S : wy::scenery(Hex, Kind))
+		Batch.FindOrAdd(Looks[i].bOwned ? TEXT("SM_HexGrass") : TEXT("SM_HexWild")).Add(At(X, Y, Z, 0, 1));
+		if (Looks[i].bRidges) Batch.FindOrAdd(Looks[i].bWet ? WetField : FName(TEXT("SM_HexField"))).Add(At(X, Y, Z, 0, 1));
+		for (const wy::Scenery& S : wy::scenery(Sim, i))
 			Batch.FindOrAdd(wy::name(S.prop)).Add(At(S.x, S.y, S.z + Z, S.yaw, S.scale * FMath::Max(Up, 0.01f)));
 	}
-	const auto DressOf = [this](wy::Hex Hex) { return Looks[wy::hexIndex(Hex)].Dress; };
-	for (const wy::Piece& P : wy::pathsAndFences(DressOf))
+	for (const wy::Piece& P : wy::pathsAndFences(Sim))
 		if (Wanted(P.tile)) Batch.FindOrAdd(P.mesh).Add(At(P.x, P.y, (Rise(P.tile) - 1.f) * 1.6f, P.yaw, 1));
 	Show(bMovingOnly ? Moving : Resting, Batch);
 }
@@ -156,17 +161,16 @@ void AWYTerrain::Show(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Pa
 
 void AWYTerrain::MakeCoast()
 {
+	const wy::Sim& Sim = UWYGame::Get(this)->GetSim();
 	FBatch Batch;
-	for (const wy::Piece& P : wy::coast()) Batch.FindOrAdd(P.mesh).Add(At(P.x, P.y, 0, P.yaw, 1));
-	for (const wy::Scenery& S : wy::waterside()) Batch.FindOrAdd(wy::name(S.prop)).Add(At(S.x, S.y, S.z, S.yaw, S.scale));
-	// These never change, so their components do not have to be remembered.
-	TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Fixed;
-	Show(Fixed, Batch);
+	for (const wy::Piece& P : wy::coast(Sim)) Batch.FindOrAdd(P.mesh).Add(At(P.x, P.y, 0, P.yaw, 1));
+	for (const wy::Scenery& S : wy::waterside(Sim)) Batch.FindOrAdd(wy::name(S.prop)).Add(At(S.x, S.y, S.z, S.yaw, S.scale));
+	Show(Coast, Batch);
 }
 
 void AWYTerrain::MakeSea()
 {
-	UStaticMeshComponent* Sea = NewObject<UStaticMeshComponent>(this);
+	Sea = NewObject<UStaticMeshComponent>(this);
 	Sea->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
 	Sea->SetMobility(EComponentMobility::Movable);
 	Sea->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -176,25 +180,29 @@ void AWYTerrain::MakeSea()
 	Sea->SetWorldScale3D(FVector(6000, 6000, 1));                      // six kilometres, to the horizon
 	Sea->RegisterComponent();
 
-	Shore = UTexture2D::CreateTransient(ShoreSize, ShoreSize, PF_R16F);
-	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Terrain/M_Sea.M_Sea"));
-	if (!Shore || !Base)
-	{
+	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Terrain/M_Sea.M_Sea")))
+		Sea->SetMaterial(0, UMaterialInstanceDynamic::Create(Base, this));
+	else
 		UE_LOG(LogTemp, Warning, TEXT("The sea has no material. Run Tools/setup.bat."));
-		return;
-	}
+}
+
+// A new texture every time, because the pixels of the old one may be gone once the graphics card has them.
+void AWYTerrain::MapShore()
+{
+	UMaterialInstanceDynamic* Material = Cast<UMaterialInstanceDynamic>(Sea->GetMaterial(0));
+	Shore = Material ? UTexture2D::CreateTransient(ShoreSize, ShoreSize, PF_R16F) : nullptr;
+	if (!Shore) return;
 	Shore->SRGB = false;
 	Shore->Filter = TF_Bilinear;
 	Shore->AddressX = Shore->AddressY = TA_Clamp;
 	Shore->NeverStream = true;
+	const wy::ShoreMap Map(UWYGame::Get(this)->GetSim());
 	FTexture2DMipMap& Mip = Shore->GetPlatformData()->Mips[0];
 	FFloat16* Pixels = static_cast<FFloat16*>(Mip.BulkData.Lock(LOCK_READ_WRITE));
 	for (int32 j = 0; j < ShoreSize; j++)
 		for (int32 i = 0; i < ShoreSize; i++)
-			Pixels[j * ShoreSize + i] = wy::shoreDistance((i + 0.5f) / ShoreSize * 2.f * ShoreHalf - ShoreHalf, (j + 0.5f) / ShoreSize * 2.f * ShoreHalf - ShoreHalf);
+			Pixels[j * ShoreSize + i] = Map.distance((i + 0.5f) / ShoreSize * 2.f * ShoreHalf - ShoreHalf, (j + 0.5f) / ShoreSize * 2.f * ShoreHalf - ShoreHalf);
 	Mip.BulkData.Unlock();
 	Shore->UpdateResource();
-	UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, this);
 	Material->SetTextureParameterValue(TEXT("ShoreMap"), Shore);
-	Sea->SetMaterial(0, Material);
 }
