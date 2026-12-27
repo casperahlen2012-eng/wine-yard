@@ -21,7 +21,7 @@ def material(name):
         nt.links.new(tex("N").outputs[0], sep.inputs[0]); nt.links.new(sep.outputs[0], com.inputs[0]); nt.links.new(sep.outputs[1], flip.inputs[1])
         nt.links.new(flip.outputs[0], com.inputs[1]); nt.links.new(sep.outputs[2], com.inputs[2]); nt.links.new(com.outputs[0], nor.inputs["Color"]); nt.links.new(nor.outputs[0], b.inputs["Normal"])
     if name in ("GlassClear",): b.inputs["Alpha"].default_value = 0.25
-    if name == "Lamp": b.inputs["Emission Color"].default_value = (*colour, 1); b.inputs["Emission Strength"].default_value = 5
+    if name in ("Lamp", "WindowWarm"): b.inputs["Emission Color"].default_value = (*colour, 1); b.inputs["Emission Strength"].default_value = 5 if name == "Lamp" else 0.6
     return m
 
 PLAIN = kit.material
@@ -30,7 +30,7 @@ kit.material = material
 def shoot(models, path, target=(0, 0, 2), distance=30, yaw=35, pitch=38, size=(1100, 800), samples=20, ground="Grass", sun_from=215, threads=0):
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     for m, at in models: kit.Mesh("p").merge(m, (*at, 0)[:3]).build()
-    for i, g in enumerate(ground if isinstance(ground, list) else [(ground, 80, 80)]):
+    for i, g in enumerate([] if ground is None else ground if isinstance(ground, list) else [(ground, 80, 80)]):
         slot = "Ground" if g[0] == "Grass" else g[0]
         kit.Mesh("g").add([[-g[1], -g[2], i * .012], [g[1], -g[2], i * .012], [g[1], g[2], i * .012], [-g[1], g[2], i * .012]], [[0, 1, 2, 3]], slot).build()
     sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.samples = samples; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 4
