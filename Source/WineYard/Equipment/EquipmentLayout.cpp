@@ -74,23 +74,25 @@ std::vector<Machine> equipmentLayout(const Sim& sim)
 	addCrates(sim, out);
 	addBottles(sim, out);
 
-	// Fermenting: grandma's vats keep their place until the big tanks need it, then retire to the front corner.
+	// Fermenting, with as many tanks as the upgrade says: one vat, two vats, three steel tanks, six steel tanks.
+	// Grandma's vats keep their place until the big tanks need it, then retire to the front corner.
 	const int tanks = sim.level(Upgrade::Tanks);
-	const bool retired = tanks >= 4;
+	const bool retired = tanks >= 3;
 	put("SM_Vat_Old", retired ? -3.5f : 3.7f, retired ? 5.35f : -1.9f);
 	if (tanks >= 1) put("SM_Vat_Oak", retired ? -3.5f : 3.7f, retired ? 6.96f : -0.1f);
-	if (tanks >= 2) { put("SM_Tank_Small", 1.0f, 1.35f); put("SM_Tank_Small", 1.0f, 2.52f); }
-	if (tanks >= 3) { put("SM_Tank_Medium", 1.1f, -1.85f); put("SM_Tank_Medium", 1.1f, -0.1f); }
-	if (retired) { put("SM_Tank_Large", 3.7f, -1.85f); put("SM_Tank_Large", 3.7f, 0.45f); put("SM_Tank_ConcreteEgg", 3.8f, 2.4f); }
+	if (tanks >= 2) { put("SM_Tank_Small", 1.0f, 1.35f); put("SM_Tank_Small", 1.0f, 2.52f); put("SM_Tank_Medium", 1.1f, -0.1f); }
+	if (retired)
+	{
+		put("SM_Tank_Medium", 1.1f, -1.85f);
+		put("SM_Tank_Large", 3.7f, -1.85f); put("SM_Tank_Large", 3.7f, 0.45f);
+		put("SM_Tank_ConcreteEgg", 3.8f, 2.4f);
+	}
 
-	// Ageing: more oak at every level, and at the end racks that go down like stairs towards the camera.
+	// Ageing: 2, 4, 8 or 16 barrels. Two are grandma's, the others lie in pairs in racks along the back wall.
 	put("SM_Barrel_Old_Lying", 0.4f, 6.6f); put("SM_Barrel_Old_Lying", 0.4f, 7.4f);
-	const int barrels = sim.level(Upgrade::Barrels);
-	if (barrels == 1 || barrels == 2) put("SM_BarrelStack", 4.4f, 4.4f);
-	if (barrels == 2) { put("SM_BarrelStack", 4.4f, 6.78f); put("SM_BarrelStack", 3.2f, 6.78f); }
-	for (int row = 0; row < barrels - 1 && barrels >= 3; row++)
-		for (int column = 0; column < 3; column++)
-			for (int up = 0; up < barrels - row; up++) put("SM_BarrelRack", 4.4f - row * 1.1f, 3.95f + column * 1.55f, 180, up * 0.80f);
+	static const int high[4][3] = {{0, 0, 0}, {0, 1, 0}, {0, 2, 1}, {2, 3, 2}};
+	for (int column = 0; column < 3; column++)
+		for (int up = 0; up < high[sim.level(Upgrade::Barrels)][column]; up++) put("SM_BarrelRack", 4.4f, 3.95f + column * 1.55f, 180, up * 0.80f);
 	return out;
 }
 
