@@ -244,7 +244,7 @@ class Mesh:
         ob.select_set(True)
         bpy.context.view_layer.objects.active = ob
         bpy.ops.export_scene.gltf(filepath=os.path.join(folder, self.name + ".glb"), export_format="GLB", use_selection=True,
-                                  export_materials="PLACEHOLDER", export_yup=True, export_animations=False)
+                                  export_materials="EXPORT", export_image_format="NONE", export_yup=True, export_animations=False)
         bpy.data.objects.remove(ob)
         print(f"{self.name}: {self.triangles()} triangles", flush=True)
 

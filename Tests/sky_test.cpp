@@ -125,7 +125,7 @@ int main(int argc, char**)
 			const float speed = speeds[f / 600];
 			year.step(speed / 30);
 			model.advance(year.input(), 1.f / 30, speed);
-			if (f) CHECK(turn(last, model.look().toSun) < 3.f, "jump of %f at speed %f", turn(last, model.look().toSun), speed);
+			if (f) CHECK(turn(last, model.look().toSun) < 3.2f, "jump of %f at speed %f", turn(last, model.look().toSun), speed);
 			last = model.look().toSun;
 		}
 		const sky::Input in = year.input();

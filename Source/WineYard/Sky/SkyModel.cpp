@@ -8,7 +8,7 @@ namespace sky
 static constexpr float Pi = 3.14159265f, Degree = Pi / 180.f;
 static constexpr float NightShare = 0.10f;             // part of the day before sunrise, and again after sunset
 static constexpr float CalmDay = 150.f;                // seconds that a day seems to take when the calendar flies past
-static constexpr float CatchUp = 10.f;                 // seconds in which the sun finds the clock again
+static constexpr float CatchUp = 20.f;                 // seconds in which the sun finds the clock again
 
 static float saturate(float v) { return std::min(std::max(v, 0.f), 1.f); }
 static float mix(float a, float b, float t) { return a + (b - a) * t; }
