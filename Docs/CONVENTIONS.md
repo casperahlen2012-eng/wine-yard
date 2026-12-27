@@ -80,7 +80,7 @@ and builds on the PC. Before a pull request: `Tests/run.sh` and `python3 Tests/c
 | `Art/Blender/<area>.py` or `Art/Blender/<area>/` | Scripts that make the models |
 | `Art/Models/<Area>/SM_*.glb` | Exported models. Names are unique in the whole game |
 | `Art/Textures/T_*.png` | Drawn textures |
-| `Art/Audio/*.wav` | Sound, 48 kHz |
+| `Art/Audio/*.ogg, *.flac` | Sound, 48 kHz |
 | `Content/Generated/` | Made on the PC by `Tools/setup.bat`. Never committed, never edited by hand |
 
 No Git LFS: keep every file under 10 MB. `.uasset` files are not committed; everything is made from source.
