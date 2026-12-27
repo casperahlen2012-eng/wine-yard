@@ -82,13 +82,13 @@ static void hexagons()
 		}
 	}
 	EXPECT(std::fabs(hex::depth(0, 0) - hex::Apothem) < 0.01f);
-	// A place of work in the field is always inside the tile and never on a ridge, except for the straddling robot.
+	// A place of work in the field is always inside the tile and never on a ridge.
 	for (int a = 0; a < (int)Act::Press; a++) for (int t = 0; t < 5; t++) for (int s = -1; s <= 1; s += 2)
 	{
-		FieldPose last = fieldPose((Act)a, false, false, true, t, s, 0, 1.3f);
+		FieldPose last = fieldPose((Act)a, false, true, t, s, 0, 1.3f);
 		for (float time = 0; time < 200; time += 0.05f)
 		{
-			const FieldPose p = fieldPose((Act)a, false, false, true, t, s, time, 1.3f);
+			const FieldPose p = fieldPose((Act)a, false, true, t, s, time, 1.3f);
 			EXPECT(std::hypot(p.x - last.x, p.y - last.y) < 0.1f && hex::depth(p.x, p.y) > 0.5f && !onRidge(p.x + 36, p.y + hex::centre(2, 0).y));
 			last = p;
 		}

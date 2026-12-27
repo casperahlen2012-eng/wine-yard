@@ -183,7 +183,7 @@ void CrewStage::showMachines(const Crew& crew, const CrewScene& scene, float rea
 		m.working = driver && driver->working;
 		m.running = driver && (job || driver->moving);
 		if (job) m.implement = job->act == Act::Clear ? Implement::Mulcher : job->act == Act::Till ? Implement::Plough : job->act == Act::Spray ? Implement::Sprayer : Implement::Spreader;
-		if (real <= 0 || speed <= 0) { m.speed = m.steer = 0; continue; }
+		if (real <= 0 || speed <= 0) { m.speed = 0; continue; }
 
 		if (std::hypot(m.x - v.x, m.y - v.y) > 40.f) { m.x = v.x; m.y = v.y; m.heading = v.heading; }
 		const float px = m.x, py = m.y;
@@ -192,13 +192,9 @@ void CrewStage::showMachines(const Crew& crew, const CrewScene& scene, float rea
 		m.x += (v.x - m.x) * k; m.y += (v.y - m.y) * k;
 		const float gone = std::hypot(m.x - px, m.y - py);
 		const float goal = gone > 0.15f * real ? std::atan2(m.y - py, m.x - px) : m.running ? m.heading : v.heading;
-		const float most = 2.4f * speed * real, by = turnBy(m.heading, goal), turned = std::fmin(std::fmax(by, -most), most);
-		m.heading += turned;
+		const float most = 2.4f * speed * real, by = turnBy(m.heading, goal);
+		m.heading += std::fmin(std::fmax(by, -most), most);
 		m.speed = gone / real;
-		m.rolled += gone;
-		// Front wheels point into the bend: tan(angle) = wheelbase x turn per metre.
-		const float steer = gone > 0.001f ? std::fmin(std::fmax(std::atan(2.f * turned / gone), -0.65f), 0.65f) : 0.f;
-		m.steer += (steer - m.steer) * follow(real, 8.f);
 	}
 }
 

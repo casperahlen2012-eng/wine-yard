@@ -84,8 +84,8 @@ void Crew::addBridge(Spot a, Spot b)
 
 // Ridges and the tracks between them, in metres from the middle of a field.
 static constexpr float RidgeGap = 2.6f;
-static float trackY(bool straddles, int i) { return RidgeGap * ((float)i - (straddles ? 2.5f : 2.f)); }
-static int trackCount(bool straddles) { return straddles ? 6 : 5; }
+static constexpr int Tracks = 5;
+static float trackY(int i) { return RidgeGap * (float)(i - Tracks / 2); }
 static float trackEnd(float y) { return hex::Radius - std::fabs(y) / 1.7320508f - 1.1f; }   // just outside the bed
 
 std::vector<float> Crew::findPath(float x, float y, float tx, float ty) const
@@ -201,7 +201,7 @@ std::vector<float> Crew::findPath(float x, float y, float tx, float ty) const
 
 // ---------------------------------------------------------------- work in a field
 
-FieldPose fieldPose(Act a, bool tractor, bool straddles, bool vines, int track, int side, float seconds, float pace)
+FieldPose fieldPose(Act a, bool tractor, bool vines, int track, int side, float seconds, float pace)
 {
 	float stop = 0, stride = 0;                    // seconds at one spot, metres to the next
 	if (!tractor) switch (a)
@@ -217,8 +217,8 @@ FieldPose fieldPose(Act a, bool tractor, bool straddles, bool vines, int track, 
 	default: break;
 	}
 	FieldPose out;
-	const int count = trackCount(straddles), round = 2 * (count - 1);
-	auto at = [&](int k) { const int m = (track + k) % round; return trackY(straddles, m < count ? m : round - m); };
+	constexpr int Round = 2 * (Tracks - 1);
+	auto at = [&](int k) { const int m = (track + k) % Round; return trackY(m < Tracks ? m : Round - m); };
 
 	seconds += 0.001f;
 	float gone = seconds * pace;
@@ -319,8 +319,8 @@ void Crew::enter(Hired& w, const Work& job)
 	const Spot c = hex::centre(job.q, job.r);
 	w.side = w.x < c.x ? -1 : 1;
 	// The outer tracks start right at the gates.
-	w.track = w.y < c.y ? 0 : trackCount(w.robot()) - 1;
-	const FieldPose first = fieldPose(job.act, w.riding, w.robot(), false, w.track, w.side, 0, 1);
+	w.track = w.y < c.y ? 0 : Tracks - 1;
+	const FieldPose first = fieldPose(job.act, w.riding, false, w.track, w.side, 0, 1);
 	go(w, c.x + first.x, c.y + first.y);
 }
 
@@ -443,7 +443,7 @@ void Crew::step(Hired& w, int index, float dt)
 	if (l && l->field)
 	{
 		const Spot c = hex::centre(job.q, job.r);
-		const FieldPose p = fieldPose(job.act, w.riding, w.robot(), job.vines, w.track, w.side, w.workTime, paceOf(job.act, w.riding));
+		const FieldPose p = fieldPose(job.act, w.riding, job.vines, w.track, w.side, w.workTime, paceOf(job.act, w.riding));
 		w.x = c.x + p.x; w.y = c.y + p.y; w.heading = p.heading; w.still = p.still;
 		carryVehicle();
 	}

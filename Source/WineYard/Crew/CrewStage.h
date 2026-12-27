@@ -34,7 +34,7 @@ struct Figure
 struct Machinery
 {
 	float x = 0, y = 0, heading = 0;
-	float speed = 0, steer = 0, rolled = 0;        // m/s, radians, metres driven (turns the wheels)
+	float speed = 0;                               // metres per second, for the sound of the engine
 	int level = 1;                                 // 1 grandmother's tractor, 2 modern, 3 self-driving
 	Implement implement = Implement::None;
 	bool working = false, running = false;         // implement lowered; engine on
