@@ -14,6 +14,7 @@ class UStaticMeshComponent;
  *
  * Names: TractorOldWreck, TractorOld, TractorModern, TractorRobot, Harvester, Plough, Mulcher, Spreader, Sprayer, Trailer,
  * PumpHand, RainBarrel, Sprinkler, DripStation, DripHose, SprayDrone.
+ * PloughOld and Cultivator also give the Plough, MistSprayer the Sprayer.
  */
 UCLASS(ClassGroup = WineYard)
 class UWYMachineComponent : public USceneComponent
@@ -22,7 +23,7 @@ class UWYMachineComponent : public USceneComponent
 public:
 	UWYMachineComponent();
 
-	/** Replaces whatever was built before. False when the name is unknown. */
+	/** Replaces whatever was built before. False when the name is unknown; NAME_None leaves it empty. */
 	bool Build(FName Machine);
 	FName GetMachine() const { return Name; }
 
@@ -31,7 +32,16 @@ public:
 
 	/** Couples an implement that was built with Build(); null uncouples. Trailers swing behind, mounted tools go up and down. */
 	void Couple(UWYMachineComponent* NewImplement);
+	void Attach(UWYMachineComponent* NewImplement) { Couple(NewImplement); }
 	UWYMachineComponent* GetImplement() const { return Implement; }
+
+	/**
+	 * Tells which way the front wheels point, in degrees, positive to the right; without it they follow from the movement.
+	 * The wheels always roll with the real movement, so that they never slip. The speed only says whether it stands still.
+	 */
+	void Drive(float Speed, float SteerDegrees);
+	/** Call it on the implement: 0 is down in the ground, 1 is up for the road. Without it SetWorking() on the tractor decides. */
+	void SetLift(float NewLift) { WantedLift = FMath::Clamp(NewLift, 0.f, 1.f); }
 
 	/** Rotors, discs, fans, pump handles and rotor blades. Also puts a mounted implement down on the ground. Passed on to the implement. */
 	void SetWorking(bool bNewWorking);
@@ -60,7 +70,8 @@ private:
 	FVector LastHitch = FVector::ZeroVector;
 	float LastYaw = 0.f, Steer = 0.f, Lift = 1.f, Tip = 0.f, WantedTip = 0.f, Load = 1.f, Power = 0.f, Clock = 0.f;
 	float WheelBase = 0.f, TrailLength = 0.f, TrailYaw = 0.f;
-	bool bWorking = false, bMoved = false;
+	float WantedLift = -1.f, WantedSteer = 0.f;      // a negative lift: nobody asked
+	bool bWorking = false, bMoved = false, bDriven = false;
 
 	void Clear();
 	void PlaceImplement();

@@ -85,7 +85,7 @@ def export(M):
         o.location = (0, 0, 0)
         bpy.context.view_layer.objects.active = o
         bpy.ops.export_scene.gltf(filepath=os.path.join(MODELS, o.name + ".glb"), export_format="GLB", use_selection=True,
-                                  export_materials="PLACEHOLDER", export_yup=True, export_animations=False, export_apply=True)
+                                  export_materials="EXPORT", export_image_format="NONE", export_yup=True, export_animations=False, export_apply=True)
         bpy.data.objects.remove(o)
 
 
