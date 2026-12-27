@@ -1,5 +1,4 @@
 #include "WineLand.h"
-#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <set>
@@ -10,7 +9,6 @@ namespace wy
 namespace
 {
 constexpr float Pi = 3.14159265f;
-constexpr int DQ[] = {1, 0, -1, -1, 0, 1}, DR[] = {0, 1, 1, 0, -1, -1};
 
 /// Small fixed random stream, so that scenery never moves between two visits.
 struct Dice
@@ -22,95 +20,80 @@ struct Dice
 	int pick(int n) { return (int)(next() % (uint32_t)n); }
 };
 
-// The river, from the northern sea to the southern sea, east of the home island.
-constexpr Hex River[] = {{6, -7}, {5, -6}, {4, -5}, {4, -4}, {3, -3}, {3, -2}, {2, -1}, {2, 0}, {2, 1}, {1, 2}, {1, 3}, {0, 4}, {0, 5}, {-1, 6}, {-1, 7}};
-// A side arm to the west.
-constexpr Hex Arm[] = {{0, -3}, {1, -3}, {2, -3}, {-1, -2}, {-2, -2}, {-3, -2}, {-4, -1}, {-5, -1}, {-6, 0}, {-7, 0}};
-// Bays that eat into the coast.
-constexpr Hex Bays[] = {{6, 0}, {5, 1}, {6, -1}, {-6, 6}, {-5, 5}, {-6, 5}, {-2, -4}, {-3, -3}, {3, 3}, {4, 2}, {0, -6}, {-4, 0}, {0, 6}, {5, -1}, {-4, -2}};
-
-template <size_t N> bool contains(const Hex (&list)[N], Hex h)
+/// Tiles between two tiles.
+int apart(int a, int b)
 {
-	return std::find(std::begin(list), std::end(list), h) != std::end(list);
-}
-}
-
-void hexCentre(Hex h, float& x, float& y)
-{
-	x = 1.5f * HexRadius * h.q;
-	y = 2.f * HexApothem * (h.r + h.q * 0.5f);
-}
-
-Hex hexAt(float x, float y)
-{
-	const float q = x / (1.5f * HexRadius), r = y / (2.f * HexApothem) - q * 0.5f, s = -q - r;
-	float a = std::round(q), b = std::round(r);
-	const float c = std::round(s), da = std::fabs(a - q), db = std::fabs(b - r), dc = std::fabs(c - s);
-	if (da > db && da > dc) a = -b - c;
-	else if (db > dc) b = -a - c;
-	return {(int)a, (int)b};
-}
-
-Hex hexNeighbour(Hex h, int side) { return {h.q + DQ[side], h.r + DR[side]}; }
-int hexDistance(Hex a, Hex b)
-{
-	const int q = a.q - b.q, r = a.r - b.r;
+	const int q = Sim::qOf(a) - Sim::qOf(b), r = Sim::rOf(a) - Sim::rOf(b);
 	return (std::abs(q) + std::abs(r) + std::abs(q + r)) / 2;
 }
-int hexIndex(Hex h)
+/// Water with land on several sides: a river or a narrow bay, where the sea has no waves.
+bool nearRiver(const Sim& sim, int tile)
 {
-	return hexDistance(h, {0, 0}) > LandRadius ? -1 : (h.r + LandRadius) * HexSpan + h.q + LandRadius;
+	int shores = 0;
+	for (int s = 0; tile >= 0 && s < 6; s++) shores += isLand(sim, Sim::neighbour(tile, s));
+	return shores > 2;
 }
-Hex hexFromIndex(int i) { return {i % HexSpan - LandRadius, i / HexSpan - LandRadius}; }
-
-Terrain terrainAt(Hex h)
-{
-	const int d = hexDistance(h, {0, 0});
-	if (d > LandRadius) return Terrain::Sea;
-	if (contains(River, h) || contains(Arm, h)) return d == LandRadius ? Terrain::Sea : Terrain::River;
-	return d == LandRadius || contains(Bays, h) ? Terrain::Sea : Terrain::Land;
+bool owned(const Sim& sim, int tile) { return tile >= 0 && sim.tiles[tile].owned; }
 }
 
-const std::vector<Bridge>& bridges()
-{
-	static const std::vector<Bridge> list = [] {
-		std::vector<Bridge> out;
-		const struct { Hex over; int side; } where[] = {{{2, 0}, 0}, {{1, 3}, 0}, {{4, -4}, 0}, {{-1, -2}, 4}};
-		for (const auto& w : where) out.push_back({w.over, hexNeighbour(w.over, (w.side + 3) % 6), hexNeighbour(w.over, w.side), w.side});
-		return out;
-	}();
-	return list;
-}
+bool isLand(const Sim& sim, int tile) { return Sim::valid(tile) && sim.tiles[tile].ground != Ground::Water; }
 
-bool hexLinked(Hex a, Hex b)
+std::vector<Bridge> bridges(const Sim& sim)
 {
-	if (hexDistance(a, b) == 1) return true;
-	for (const Bridge& g : bridges()) if ((g.from == a && g.to == b) || (g.from == b && g.to == a)) return true;
-	return false;
-}
-
-float shoreDistance(float x, float y)
-{
-	const Hex here = hexAt(x, y);
-	float best = 40.f;
-	const bool inside = isLand(here);
-	for (int dq = -2; dq <= 2; dq++) for (int dr = -2; dr <= 2; dr++)
+	std::vector<Bridge> out;
+	const auto good = [&](int t) { return isLand(sim, t) && sim.tiles[t].ground == Ground::Land; };
+	const int home = Sim::index(0, 0);
+	// From the house outwards, so that the first bridge is the nearest one.
+	for (int ring = 2; ring < WorldRadius; ring++) for (int i = 0; i < TileCount; i++)
 	{
-		const Hex h{here.q + dq, here.r + dr};
-		if (hexDistance(h, here) > 2 || !isLand(h)) continue;
-		float cx, cy;
-		hexCentre(h, cx, cy);
-		for (int s = 0; s < 6; s++)
+		if (!Sim::valid(i) || apart(i, home) != ring || isLand(sim, i)) continue;
+		for (int s = 0; s < 3; s++)
 		{
-			if (isLand(hexNeighbour(h, s))) continue;
-			const float a = Pi / 3 * s, b = a + Pi / 3;
-			const float ax = cx + HexRadius * std::cos(a), ay = cy + HexRadius * std::sin(a);
-			const float ex = cx + HexRadius * std::cos(b) - ax, ey = cy + HexRadius * std::sin(b) - ay;
-			const float t = std::fmin(std::fmax(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey), 0.f), 1.f);
-			best = std::fmin(best, std::hypot(x - ax - ex * t, y - ay - ey * t));
+			const int a = Sim::neighbour(i, s), b = Sim::neighbour(i, s + 3);
+			if (a < 0 || b < 0 || !good(a) || !good(b)) continue;
+			// Both banks have to be banks of a river: water on either side of the bridge.
+			if (isLand(sim, Sim::neighbour(i, s + 1)) && isLand(sim, Sim::neighbour(i, s + 2)) && isLand(sim, Sim::neighbour(i, (s + 4) % 6)) && isLand(sim, Sim::neighbour(i, (s + 5) % 6))) continue;
+			bool room = true;
+			for (const Bridge& o : out) room &= apart(o.over, i) > 3;
+			if (!room) continue;
+			const bool near = apart(b, home) < apart(a, home);
+			out.push_back(near ? Bridge{i, b, a, s} : Bridge{i, a, b, s + 3});
+			break;
 		}
 	}
-	return inside ? -best : best;
+	return out;
+}
+
+ShoreMap::ShoreMap(const Sim& sim) : close(TileCount), land(TileCount)
+{
+	for (int i = 0; i < TileCount; i++) land[i] = isLand(sim, i);
+	for (int i = 0; i < TileCount; i++)
+	{
+		if (!land[i]) continue;
+		for (int s = 0; s < 6; s++)
+		{
+			const int n = Sim::neighbour(i, s);
+			if (n >= 0 && land[n]) continue;
+			Side side;
+			Sim::corner(i, s, side.ax, side.ay);
+			Sim::corner(i, (s + 1) % 6, side.bx, side.by);
+			for (int k = 0; k < TileCount; k++) if (Sim::valid(k) && apart(i, k) <= 3) close[k].push_back(side);
+		}
+	}
+}
+
+float ShoreMap::distance(float x, float y) const
+{
+	const int here = Sim::tileAt(x, y);
+	if (here < 0) return 40.f;
+	float best = 40.f;
+	for (const Side& s : close[here])
+	{
+		const float ex = s.bx - s.ax, ey = s.by - s.ay;
+		const float t = std::fmin(std::fmax(((x - s.ax) * ex + (y - s.ay) * ey) / (ex * ex + ey * ey), 0.f), 1.f);
+		best = std::fmin(best, std::hypot(x - s.ax - ex * t, y - s.ay - ey * t));
+	}
+	return land[here] ? -best : best;
 }
 
 const char* name(Prop p)
@@ -122,17 +105,29 @@ const char* name(Prop p)
 	return n[(int)p];
 }
 
-std::vector<Scenery> scenery(Hex h, Dress dress)
+std::vector<Scenery> scenery(const Sim& sim, int tile)
 {
 	std::vector<Scenery> out;
-	if (!isLand(h)) return out;
+	if (!isLand(sim, tile)) return out;
+	const Tile& t = sim.tiles[tile];
 	float cx, cy;
-	hexCentre(h, cx, cy);
-	Dice d((uint32_t)(hexIndex(h) * 4 + (int)dress + 1));
-	// A spot is free when nothing bigger stands on it and it keeps clear of the path along the sides.
+	Sim::centre(tile, cx, cy);
+	Dice d((uint32_t)tile * 2u + t.owned);
+	const auto flowers = [&] { return (Prop)((int)Prop::FlowersRed + d.pick(3)); };
+	if (t.owned)
+	{
+		for (int c = 0; c < 6; c++)
+		{
+			const int roll = d.pick(5);
+			const float a = Pi / 3 * c + d.in(-0.04f, 0.04f), q = t.field() ? 10.05f : 10.15f, yaw = d.in(0, 360);
+			if (roll > 2) continue;
+			out.push_back({t.field() || roll == 0 ? Prop::GrassClump : roll == 1 ? flowers() : Prop::BushA, cx + q * std::cos(a), cy + q * std::sin(a), 0, yaw, roll == 0 ? 1.f : 0.62f});
+		}
+		return out;
+	}
+
+	// A spot is free when nothing bigger stands on it and it keeps clear of the sides, where paths come.
 	const auto put = [&](Prop p, float x, float y, float room, float scale) {
-		const Hex at = hexAt(cx + x, cy + y);
-		if (at != h) return false;
 		for (int s = 0; s < 6; s++)
 		{
 			const float a = Pi / 6 + Pi / 3 * s;
@@ -150,77 +145,67 @@ std::vector<Scenery> scenery(Hex h, Dress dress)
 			if (put(p, q * std::cos(a), q * std::sin(a), room, scale)) count--;
 		}
 	};
-	const auto flowers = [&] { return (Prop)((int)Prop::FlowersRed + d.pick(3)); };
-
-	if (dress == Dress::Wild)
+	if (t.ground == Ground::Rock)                              // cannot be bought, so it has to look like it
 	{
-		const int mood = d.pick(5);
-		if (mood < 2)                                          // pine wood
-		{
-			scatter(Prop::PineA, 5 + d.pick(3), 0, 10, 1.5f, 1); scatter(Prop::PineB, 4 + d.pick(3), 0, 10, 1.3f, 1);
-			scatter(Prop::Mushrooms, 2, 2, 9, 0.4f, 1); scatter(Prop::Stump, 1, 3, 9, 0.8f, 1);
-		}
-		else if (mood == 2)                                    // leafy wood
-		{
-			scatter(Prop::TreeA, 4 + d.pick(2), 0, 10, 1.7f, 1); scatter(Prop::TreeB, 3, 0, 10, 1.4f, 1); scatter(Prop::Birch, 3, 0, 10, 1.1f, 1);
-			scatter(Prop::BushA, 3, 2, 10, 0.8f, 1); scatter(Prop::Logs, 1, 2, 8, 1.2f, 1);
-		}
-		else if (mood == 3)                                    // flower meadow
-		{
-			scatter(Prop::Birch, 2, 5, 9, 1.1f, 1); scatter(Prop::TreeB, 1, 5, 9, 1.4f, 1);
-			for (int i = 0; i < 7; i++) scatter(flowers(), 1, 0, 9, 0.6f, 1);
-			scatter(Prop::BushB, 2, 3, 9, 0.8f, 1);
-		}
-		else                                                   // rocky corner
-		{
-			scatter(Prop::RockA, 2, 0, 7, 1.6f, 1.1f); scatter(Prop::RockB, 4, 0, 9, 0.8f, 1); scatter(Prop::PineB, 3, 3, 9, 1.3f, 1);
-			scatter(Prop::BushA, 2, 2, 9, 0.8f, 1); scatter(flowers(), 2, 2, 9, 0.6f, 1);
-		}
-		scatter(Prop::GrassClump, 9, 0, 10, 0.3f, 1);
+		scatter(Prop::RockA, 1, 0, 2, 2.6f, 2.5f); scatter(Prop::RockA, 3, 3, 8, 1.9f, 1.6f); scatter(Prop::RockB, 5, 2, 9, 0.8f, 1.3f);
+		scatter(Prop::PineB, 2, 5, 9, 1.3f, 1); scatter(Prop::GrassClump, 6, 0, 10, 0.3f, 1);
+		return out;
 	}
-	else if (dress == Dress::Meadow)
+	const int mood = d.pick(5);
+	if (mood < 2)                                              // pine wood
 	{
-		scatter(d.pick(2) ? Prop::TreeA : Prop::PineA, 1, 6, 8.5f, 1.5f, 1); scatter(d.pick(2) ? Prop::Birch : Prop::PineB, 1, 6, 8.5f, 1.2f, 1);
-		scatter(flowers(), 3, 5, 9, 0.6f, 1); scatter(Prop::BushA, 1, 6, 9, 0.8f, 1); scatter(Prop::GrassClump, 9, 3, 10, 0.3f, 1);
+		scatter(Prop::PineA, 5 + d.pick(3), 0, 10, 1.5f, 1); scatter(Prop::PineB, 4 + d.pick(3), 0, 10, 1.3f, 1);
+		scatter(Prop::Mushrooms, 2, 2, 9, 0.4f, 1); scatter(Prop::Stump, 1, 3, 9, 0.8f, 1);
 	}
-	else if (dress == Dress::Garden)
+	else if (mood == 2)                                        // leafy wood
 	{
-		scatter(Prop::Cypress, 2, 7.6f, 9.6f, 0.7f, 1); scatter(d.pick(2) ? Prop::BushB : Prop::BushA, 2, 7.4f, 9.6f, 0.7f, 0.9f);
-		scatter(flowers(), 3, 7.2f, 9.6f, 0.5f, 0.9f); scatter(d.pick(2) ? Prop::Lavender : Prop::Sunflowers, 2, 7.2f, 9.6f, 0.6f, 1);
-		scatter(Prop::GrassClump, 6, 7, 10, 0.3f, 1);
+		scatter(Prop::TreeA, 4 + d.pick(2), 0, 10, 1.7f, 1); scatter(Prop::TreeB, 3, 0, 10, 1.4f, 1); scatter(Prop::Birch, 3, 0, 10, 1.1f, 1);
+		scatter(Prop::BushA, 3, 2, 10, 0.8f, 1); scatter(Prop::Logs, 1, 2, 8, 1.2f, 1);
 	}
-	return out;                                                // a field has no room for anything but its vines
+	else if (mood == 3)                                        // flower meadow
+	{
+		scatter(Prop::Birch, 2, 5, 9, 1.1f, 1); scatter(Prop::TreeB, 1, 5, 9, 1.4f, 1);
+		for (int i = 0; i < 7; i++) scatter(flowers(), 1, 0, 9, 0.6f, 1);
+		scatter(d.pick(2) ? Prop::Lavender : Prop::Sunflowers, 2, 1, 8, 0.7f, 1); scatter(Prop::BushB, 2, 3, 9, 0.8f, 1);
+	}
+	else                                                       // open wood with a dry corner
+	{
+		scatter(Prop::RockB, 3, 0, 9, 0.8f, 1); scatter(Prop::PineB, 2, 3, 9, 1.3f, 1); scatter(Prop::Cypress, 3, 2, 9, 0.8f, 1);
+		scatter(Prop::TreeB, 1, 2, 9, 1.4f, 1); scatter(Prop::BushA, 2, 2, 9, 0.8f, 1); scatter(flowers(), 2, 2, 9, 0.6f, 1);
+	}
+	scatter(Prop::GrassClump, 9, 0, 10, 0.3f, 1);
+	return out;
 }
 
-std::vector<Scenery> waterside()
+std::vector<Scenery> waterside(const Sim& sim)
 {
 	std::vector<Scenery> out;
-	for (const Bridge& b : bridges())
+	const std::vector<Bridge> crossings = bridges(sim);
+	for (const Bridge& b : crossings)
 	{
 		float x, y;
-		hexCentre(b.over, x, y);
+		Sim::centre(b.over, x, y);
 		out.push_back({Prop::Bridge, x, y, 0, 30.f + 60.f * b.side, 1});
 	}
-	for (int i = 0; i < HexCount; i++)
+	for (int i = 0; i < TileCount; i++)
 	{
-		const Hex h = hexFromIndex(i);
-		if (hexIndex(h) < 0 || !isLand(h)) continue;
+		if (!isLand(sim, i)) continue;
 		float cx, cy;
-		hexCentre(h, cx, cy);
+		Sim::centre(i, cx, cy);
 		Dice d((uint32_t)i + 5000u);
 		for (int s = 0; s < 6; s++)
 		{
-			const Hex n = hexNeighbour(h, s);
+			const int n = Sim::neighbour(i, s);
 			const int roll = d.pick(12);
 			const float t = d.in(-3.5f, 3.5f), far = d.in(0, 1), scale = d.in(0.9f, 1.1f), turn = d.in(-25, 25);
 			bool bridge = false;
-			for (const Bridge& b : bridges()) bridge |= b.over == n;
-			if (isLand(n) || bridge) continue;
+			for (const Bridge& b : crossings) bridge |= b.over == n;
+			if (isLand(sim, n) || bridge) continue;
 			const float yaw = 30.f + 60.f * s, a = yaw * Pi / 180.f, nx = std::cos(a), ny = std::sin(a);
 			const auto put = [&](Prop p, float outwards, float along, float z, float yw) {
 				out.push_back({p, cx + nx * (HexApothem + outwards) - ny * along, cy + ny * (HexApothem + outwards) + nx * along, z, yw, scale});
 			};
-			const bool river = terrainAt(n) == Terrain::River;
+			const bool river = nearRiver(sim, n);
 			if (roll == 0) { put(Prop::Pier, 0.f, t * 0.5f, 0, yaw); out.back().scale = 1; if (far > 0.4f) put(Prop::Boat, 5.6f, t * 0.5f + 2.6f, WaterLevel, yaw + turn); }
 			else if (roll < 3) put(Prop::Posts, 3.6f + far, t, WaterLevel, yaw + turn * 5);
 			else if (roll < 6) put(Prop::RockB, 1.8f + 1.6f * far, t, WaterLevel + 0.05f, turn * 7);
@@ -241,19 +226,18 @@ std::pair<int, int> cornerKey(float x, float y, int corner)
 }
 }
 
-std::vector<Piece> coast()
+std::vector<Piece> coast(const Sim& sim)
 {
 	std::vector<Piece> out;
 	std::set<std::pair<int, int>> done;
-	for (int i = 0; i < HexCount; i++)
+	for (int i = 0; i < TileCount; i++)
 	{
-		const Hex h = hexFromIndex(i);
-		if (hexIndex(h) < 0 || !isLand(h)) continue;
+		if (!isLand(sim, i)) continue;
 		float x, y;
-		hexCentre(h, x, y);
+		Sim::centre(i, x, y);
 		for (int s = 0; s < 6; s++)
 		{
-			const bool water = !isLand(hexNeighbour(h, s)), before = !isLand(hexNeighbour(h, (s + 5) % 6));
+			const bool water = !isLand(sim, Sim::neighbour(i, s)), before = !isLand(sim, Sim::neighbour(i, (s + 5) % 6));
 			if (water) { out.push_back({"SM_HexWall", x, y, 30.f + 60 * s, i}); out.push_back({"SM_HexBeach", x, y, 30.f + 60 * s, i}); }
 			if (water && before) out.push_back({"SM_HexBeachCorner", x, y, 60.f * s, i});
 			if ((water || before) && done.insert(cornerKey(x, y, s)).second) out.push_back({"SM_HexWallCorner", x, y, 60.f * s, i});
@@ -262,24 +246,22 @@ std::vector<Piece> coast()
 	return out;
 }
 
-std::vector<Piece> pathsAndFences(const std::function<Dress(Hex)>& dress)
+std::vector<Piece> pathsAndFences(const Sim& sim)
 {
 	std::vector<Piece> out;
 	std::set<std::pair<int, int>> done;
-	const auto mine = [&](Hex h) { return hexIndex(h) >= 0 && isLand(h) && dress(h) != Dress::Wild; };
-	for (int i = 0; i < HexCount; i++)
+	for (int i = 0; i < TileCount; i++)
 	{
-		const Hex h = hexFromIndex(i);
-		if (hexIndex(h) < 0 || !mine(h)) continue;
+		if (!owned(sim, i)) continue;
 		float x, y;
-		hexCentre(h, x, y);
+		Sim::centre(i, x, y);
 		for (int s = 0; s < 6; s++)
 		{
-			const bool shared = mine(hexNeighbour(h, s));
+			const bool shared = owned(sim, Sim::neighbour(i, s));
 			if (shared && s < 3) out.push_back({"SM_HexPath", x, y, 30.f + 60 * s, i});
 			if (shared) for (int c : {s, (s + 1) % 6}) if (done.insert(cornerKey(x, y, c)).second) out.push_back({"SM_HexPathEnd", x, y, 60.f * c, i});
 			// People enter a field halfway a side, through the opening.
-			if (dress(h) == Dress::Field) out.push_back({shared ? "SM_HexFenceOpen" : "SM_HexFence", x, y, 30.f + 60 * s, i});
+			if (sim.tiles[i].field()) out.push_back({shared ? "SM_HexFenceOpen" : "SM_HexFence", x, y, 30.f + 60 * s, i});
 		}
 	}
 	return out;
