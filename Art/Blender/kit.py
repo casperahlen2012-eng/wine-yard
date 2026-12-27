@@ -205,7 +205,8 @@ class Mesh:
     def triangles(self):
         return sum(len(F) * (F.shape[1] - 2) for _, F, *_ in self.parts)
 
-    def build(self):
+    def build(self, bare=False):
+        """bare gives materials that are only a name, for the game."""
         import bpy
         for o in [o for o in bpy.data.objects if o.name in ("Cube", "Light", "Camera")]:
             bpy.data.objects.remove(o)
@@ -223,7 +224,7 @@ class Mesh:
         me.loops.add(len(loops)); me.loops.foreach_set("vertex_index", loops.astype(np.int32))
         me.polygons.add(len(starts)); me.polygons.foreach_set("loop_start", starts.astype(np.int32))
         for m in self.mats:
-            me.materials.append(material(m))
+            me.materials.append(name_only(m) if bare else material(m))
         me.polygons.foreach_set("material_index", np.concatenate(mats).astype(np.int32))
         me.polygons.foreach_set("use_smooth", np.concatenate(smooth).astype(bool))
         layer = me.uv_layers.new(name="UVMap")
@@ -240,7 +241,7 @@ class Mesh:
         os.makedirs(folder, exist_ok=True)
         for o in list(bpy.data.objects):
             o.select_set(False)
-        ob = self.build()
+        ob = self.build(bare=True)
         ob.select_set(True)
         bpy.context.view_layer.objects.active = ob
         bpy.ops.export_scene.gltf(filepath=os.path.join(folder, self.name + ".glb"), export_format="GLB", use_selection=True,
@@ -249,6 +250,20 @@ class Mesh:
         print(f"{self.name}: {self.triangles()} triangles", flush=True)
 
 from looks import LOOKS
+
+def name_only(name):
+    """A material without photos: the glb then carries the slot name and nothing else."""
+    import bpy
+    m = bpy.data.materials.get(name)
+    if m and not m.get("bare"):
+        m.name = name + "_preview"
+        m = None
+    if not m:
+        if name not in LOOKS:
+            raise KeyError(f"slot {name} is not in looks.py or a looks_<area>.py")
+        m = bpy.data.materials.new(name)
+        m["bare"] = True
+    return m
 
 def material(name):
     """Preview material for renders in Blender. The game gets its own in Tools/import_assets.py."""

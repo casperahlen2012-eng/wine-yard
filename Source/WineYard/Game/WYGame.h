@@ -8,26 +8,25 @@
 class UStaticMesh;
 class UMaterialInterface;
 
-/** What the player has clicked. Everything is INDEX_NONE when nothing is selected. */
+/** What the player has clicked. INDEX_NONE when nothing is selected. */
 struct FWYSelection
 {
-	int32 Plot = INDEX_NONE;
-	int32 Building = INDEX_NONE;       // index in wy::Building; HouseId and BarnId are the two old buildings
-	int32 Worker = INDEX_NONE;         // index in Sim.workers
-	int32 TileX = INDEX_NONE, TileY = INDEX_NONE;
-	static constexpr int32 HouseId = 100, BarnId = 101;
-	bool operator==(const FWYSelection& O) const { return Plot == O.Plot && Building == O.Building && Worker == O.Worker && TileX == O.TileX && TileY == O.TileY; }
+	int32 Tile = INDEX_NONE;           // index in Sim.tiles
+	int32 Worker = INDEX_NONE;         // index in Sim.crew.people
+	bool operator==(const FWYSelection& O) const { return Tile == O.Tile && Worker == O.Worker; }
 };
 
-/** The tool in hand. The interface sets it, the controller uses it on the plot that is clicked. */
+/** The tool in hand. The interface sets it, the controller uses it on the tile that is clicked. */
 struct FWYTool
 {
-	enum class EKind : uint8 { None, Task, Drip, BuyLand, Build };
+	enum class EKind : uint8 { None, Task, Place, Move };
 	EKind Kind = EKind::None;
 	wy::Task Task = wy::Task::Clear;
-	wy::Variety Variety = wy::Variety::Merlot;
+	wy::Variety Variety = wy::Variety::Merlot;     // for planting
 	bool bCutting = false;
-	wy::Building Building = wy::Building::TankHall;
+	wy::Kind Tile = wy::Kind::Field;               // for placing
+	int32 From = INDEX_NONE;                       // for moving
+	int32 Turn = 0;                                // 0..5
 };
 
 DECLARE_MULTICAST_DELEGATE(FWYSignal);
@@ -48,12 +47,13 @@ public:
 	float Speed = 1.f;
 
 	FWYNoteSignal OnNote;              // news, letters and results of the rules
-	FWYSignal OnPlotsChanged;          // a plot, tile, building or upgrade looks different now
+	FWYSignal OnTilesChanged;          // a tile or upgrade looks different now
 	FWYSignal OnNewDay;
 	FWYSignal OnAdvanced;              // right after the rules moved on; not sent while paused
 	FWYSignal OnLoaded;                // a new or saved game has replaced the state
 	FWYSignal OnSelectionChanged;
 	FWYSignal OnToolChanged;
+	FWYSignal OnInsideChanged;         // the player walked into or out of the winery
 	FWYTextSignal OnRefused;           // an action was not possible; the text says why
 
 	/** Passes the answer of a Sim action on: false and OnRefused when there was a reason not to do it. */
@@ -63,8 +63,13 @@ public:
 	void Select(const FWYSelection& NewSelection);
 	const FWYTool& GetTool() const { return Tool; }
 	void SetTool(const FWYTool& NewTool);
-	/** Uses the tool in hand on a plot. */
-	bool UseTool(int32 Plot);
+	/** Uses the tool in hand on a tile. */
+	bool UseTool(int32 Tile);
+
+	/** The winery room lies far below the world, so that both exist at once. */
+	bool IsInside() const { return bInside; }
+	void SetInside(bool bNewInside);
+	static FVector RoomOrigin() { return FVector(0, 0, -20000); }
 
 	void NewGame();
 	bool SaveGame(const FString& Slot = TEXT("domaine"));
@@ -78,7 +83,7 @@ public:
 	 */
 	void RegisterSaved(const FString& Name, TFunction<std::string()> Write, TFunction<void(const std::string&)> Read);
 
-	/** Metres in the rules to centimetres in the world, on the ground. */
+	/** Metres in the rules to centimetres in the world. The land is flat at height 0. */
 	static FVector ToWorld(float X, float Y, float Height = 0.f);
 	static FVector2D ToMetres(const FVector& World) { return FVector2D(World.X, World.Y) / 100.0; }
 	static FString Text(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
@@ -99,6 +104,7 @@ private:
 	TUniquePtr<wy::Sim> Sim;
 	FWYSelection Selection;
 	FWYTool Tool;
+	bool bInside = false;
 	uint32 SeenRevision = 0;
 	int32 SeenDay = -1;
 	struct FSaved { TFunction<std::string()> Write; TFunction<void(const std::string&)> Read; };

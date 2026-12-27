@@ -36,7 +36,7 @@ void AWYPreview::StandIns()
 	{
 		UDirectionalLightComponent* Sun = Attach<UDirectionalLightComponent>(this);
 		Sun->SetWorldRotation(FRotator(-34, 55, 0));
-		Sun->SetIntensity(75000.f);
+		Sun->SetIntensity(10.f);
 		Sun->bUseTemperature = true;
 		Sun->Temperature = 5000.f;
 		Sun->SetAtmosphereSunLight(true);
@@ -53,9 +53,9 @@ void AWYPreview::StandIns()
 	{
 		UStaticMeshComponent* Ground = Attach<UStaticMeshComponent>(this);
 		Ground->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
-		Ground->SetMaterial(0, UWYGame::Material(TEXT("Ground")));
+		Ground->SetMaterial(0, UWYGame::Material(TEXT("Water")));
 		Ground->SetWorldScale3D(FVector(800, 800, 1));
-		Ground->SetWorldLocation(FVector(0, 0, -2));
+		Ground->SetWorldLocation(FVector(0, 0, -100));
 		Ground->RegisterComponent();
 	}
 }
@@ -67,25 +67,42 @@ void AWYPreview::Prepare()
 	FParse::Value(FCommandLine::Get(), TEXT("WYDay="), Day);
 	if (FParse::Param(FCommandLine::Get(), TEXT("WYRich")))
 	{
-		// A grown estate: everything built and most of the land planted, by way of the normal rules.
-		Sim.money = 1e6f;
-		for (int32 b = 0; b < int32(wy::Building::Count); b++) Sim.build(wy::Building(b));
-		for (wy::Upgrade U : { wy::Upgrade::Tools, wy::Upgrade::Tractor, wy::Upgrade::House })
-			while (Sim.upgradeCost(U) > 0) { Sim.money = 1e6f; Sim.upgrade(U); }
-		while (int32(Sim.workers.size()) < Sim.workerLimit() && !Sim.candidates.empty()) Sim.hire(0);
+		// A grown estate: every kind of tile and a dozen fields, by way of the normal rules.
+		Sim.playerLevel = wy::MaxLevel;
+		int32 Turn = 0;
+		for (int32 n = 0; n < 26; n++)
+		{
+			const wy::Kind Kind = n % 2 ? wy::Kind(3 + n / 2 % (int32(wy::Kind::Count) - 3)) : wy::Kind::Field;
+			int32 Best = INDEX_NONE;
+			float Near = 1e9f;
+			for (int32 i = 0; i < wy::TileCount; i++)
+			{
+				Sim.money = 1e6f;
+				if (!Sim.canPlace(Kind, i).empty()) continue;
+				float X, Y;
+				wy::Sim::centre(i, X, Y);
+				if (FMath::Square(X) + FMath::Square(Y) < Near) { Near = FMath::Square(X) + FMath::Square(Y); Best = i; }
+			}
+			if (Best != INDEX_NONE) Sim.place(Kind, Best, Turn++ % 2 ? 0 : 1);
+		}
+		for (wy::Upgrade U : { wy::Upgrade::Tools, wy::Upgrade::Tractor, wy::Upgrade::House, wy::Upgrade::Tanks, wy::Upgrade::Barrels, wy::Upgrade::Press, wy::Upgrade::Bottling })
+			while (Sim.upgradeCost(U) > 0) { Sim.money = 1e6f; if (!Sim.upgrade(U).empty()) break; }
 		for (wy::Task T : { wy::Task::Clear, wy::Task::Till, wy::Task::Plant })
 		{
 			Sim.money = 1e6f;
-			for (int32 i = 0; i < int32(Sim.plots.size()); i++) Sim.order(T, i, wy::Variety(i % 6), true);
+			for (int32 i = 0; i < wy::TileCount; i++) Sim.order(T, i, wy::Variety(i % 6), true);
 			for (int32 n = 0; n < 4000 && !Sim.jobs.empty(); n++) Sim.advance(0.25f);
 		}
-		for (wy::Plot& P : Sim.plots) if (P.planted()) { P.maturity = 1.f; P.health = 0.95f; P.weeds = 0.05f; }
+		for (wy::Tile& T : Sim.tiles) if (T.planted()) T.maturity = 1.f;
 		Sim.money = 48250.f;
 	}
-	while (Sim.dayOfYear() < Day % wy::YearDays) Sim.advance(wy::DaySeconds * 0.25f);
+	if (Day > 0) while (Sim.dayOfYear() != Day % wy::YearDays) Sim.advance(wy::DaySeconds * 0.25f);
 	if (FParse::Param(FCommandLine::Get(), TEXT("WYRich")))
-		for (wy::Plot& P : Sim.plots) if (P.planted()) { P.weeds = 0.05f; P.health = 0.95f; P.disease = 0; P.moisture = 0.6f; }
-	Sim.plotRevision++;
+	{
+		while (int32(Sim.crew.people.size()) < Sim.workerLimit() && !Sim.crew.candidates.empty()) Sim.hire(0);
+		for (wy::Tile& T : Sim.tiles) if (T.planted()) { T.weeds = 0.05f; T.health = 0.95f; T.disease = 0; T.moisture = 0.6f; }
+	}
+	Sim.revision++;
 	Sim.notes.clear();
 	UWYGame::Get(this)->Speed = 0.f;
 }
@@ -109,9 +126,9 @@ void AWYPreview::BeginPlay()
 		}
 	}
 	if (Views.IsEmpty())
-		Views = { { TEXT("overzicht"), 20, 0, 0, 42, 190 }, { TEXT("huis"), 52, 0, 24, 26, 48 }, { TEXT("oude-stokken"), 30, -52, 30, 24, 16 }, { TEXT("velden"), -30, 30, -28, 24, 60 }, { TEXT("erf"), 40, 0, 38, 34, 95 } };
+		Views = { { TEXT("overzicht"), 0, 0, 0, 45, 120 }, { TEXT("huis"), 0, 0, 0, 38, 42 }, { TEXT("oude-stokken"), -18, -10, 25, 32, 34 }, { TEXT("wereld"), 0, 0, 30, 50, 300 } };
 	Camera = GetWorld()->SpawnActor<ACameraActor>();
-	Camera->GetCameraComponent()->SetFieldOfView(38.f);
+	Camera->GetCameraComponent()->SetFieldOfView(30.f);
 	Camera->GetCameraComponent()->bConstrainAspectRatio = false;
 	Wait = 12.f;                       // the first picture waits for textures and shaders
 }
