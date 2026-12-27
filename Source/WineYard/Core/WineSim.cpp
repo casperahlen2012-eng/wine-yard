@@ -955,7 +955,7 @@ struct Writer
 	std::string out;
 	static constexpr bool reading = false;
 	bool ok = true;
-	void number(double v) { char b[40]; std::snprintf(b, sizeof b, "%.9g ", v); out += b; }
+	void number(double v) { char b[40]; std::snprintf(b, sizeof b, "%.10g ", v); out += b; }
 	template <class T> void operator()(T& v) { number((double)v); }
 	void operator()(std::string& s) { number((double)s.size()); out += s; out += ' '; }
 	template <class T> void enumeration(T& v) { number((double)(int)v); }
