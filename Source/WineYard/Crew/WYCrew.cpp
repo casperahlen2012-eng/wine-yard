@@ -18,7 +18,6 @@
 #define WY_MACHINES 0
 #endif
 
-
 namespace
 {
 constexpr int32 MaxDrops = 700;
@@ -46,13 +45,13 @@ FString BodyName(const wy::Figure& F)
 {
 	switch (F.kind)
 	{
-	case wy::Kind::Worker: return FString::Printf(TEXT("SK_Worker_%d"), F.look);
-	case wy::Kind::Visitor: return FString::Printf(TEXT("SK_Visitor_%d"), F.look);
-	case wy::Kind::Sheep: return TEXT("SK_Sheep");
-	case wy::Kind::Lamb: return TEXT("SK_Lamb");
-	case wy::Kind::Hen: return TEXT("SK_Hen");
-	case wy::Kind::Rooster: return TEXT("SK_Rooster");
-	case wy::Kind::Dog: return TEXT("SK_Dog");
+	case wy::Creature::Worker: return FString::Printf(TEXT("SK_Worker_%d"), F.look);
+	case wy::Creature::Visitor: return FString::Printf(TEXT("SK_Visitor_%d"), F.look);
+	case wy::Creature::Sheep: return TEXT("SK_Sheep");
+	case wy::Creature::Lamb: return TEXT("SK_Lamb");
+	case wy::Creature::Hen: return TEXT("SK_Hen");
+	case wy::Creature::Rooster: return TEXT("SK_Rooster");
+	case wy::Creature::Dog: return TEXT("SK_Dog");
 	default: return TEXT("SK_Cat");
 	}
 }
@@ -60,16 +59,16 @@ FString BodyName(const wy::Figure& F)
 FString ClipName(const wy::Figure& F)
 {
 	const FString Name(wy::info(F.clip).name);
-	if (F.kind == wy::Kind::Worker || F.kind == wy::Kind::Visitor) return TEXT("A_") + Name;
+	if (F.kind == wy::Creature::Worker || F.kind == wy::Creature::Visitor) return TEXT("A_") + Name;
 	return TEXT("A_") + BodyName(F).RightChop(3) + TEXT("_") + Name;
 }
-FVector StandInSize(wy::Kind Kind)
+FVector StandInSize(wy::Creature Kind)
 {
 	switch (Kind)
 	{
-	case wy::Kind::Worker: case wy::Kind::Visitor: return FVector(0.4, 0.4, 1.75);
-	case wy::Kind::Sheep: return FVector(1.0, 0.45, 0.8);
-	case wy::Kind::Lamb: case wy::Kind::Dog: return FVector(0.7, 0.3, 0.55);
+	case wy::Creature::Worker: case wy::Creature::Visitor: return FVector(0.4, 0.4, 1.75);
+	case wy::Creature::Sheep: return FVector(1.0, 0.45, 0.8);
+	case wy::Creature::Lamb: case wy::Creature::Dog: return FVector(0.7, 0.3, 0.55);
 	default: return FVector(0.35, 0.2, 0.3);
 	}
 }
@@ -126,7 +125,7 @@ void AWYCrew::Tick(float DeltaTime)
 	// The same limit as in UWYGame::Tick, so that figures and rules cover the same time.
 	const float Step = FMath::Min(DeltaTime, 0.1f);
 	const wy::Crew& Crew = Game->GetSim().crew;
-	ReadScene();
+	Scene = wy::sceneOf(Game->GetSim());
 	Stage.update(Crew, Scene, Step, Game->Speed);
 	ShowTractors();
 	ShowPeople();
@@ -139,12 +138,6 @@ void AWYCrew::Tick(float DeltaTime)
 		Wreck->SetWorldLocationAndRotation(UWYGame::ToWorld(S.x, S.y), FRotator(0, FMath::RadiansToDegrees(Crew.home.facing()) + 25.f, 0));
 		Wreck->SetVisibility(Crew.vehicles.empty(), true);
 	}
-}
-
-void AWYCrew::ReadScene()
-{
-	// Day, season, fields, tasting room, sheep and sprinklers are copied here when the hexagon rules are in.
-	Scene = wy::CrewScene();
 }
 
 // ---------------------------------------------------------------- pieces
@@ -210,7 +203,7 @@ void AWYCrew::ShowPeople()
 			Known = &People.Add(F.key);
 			FString Name = BodyName(F);
 			USkeletalMesh* Mesh = LoadCharacter<USkeletalMesh>(Name);
-			if (!Mesh && F.kind == wy::Kind::Worker) Mesh = LoadCharacter<USkeletalMesh>(TEXT("SK_Worker_0"));
+			if (!Mesh && F.kind == wy::Creature::Worker) Mesh = LoadCharacter<USkeletalMesh>(TEXT("SK_Worker_0"));
 			if (Mesh)
 			{
 				USkeletalMeshComponent* Body = NewObject<USkeletalMeshComponent>(this);
@@ -337,7 +330,7 @@ void AWYCrew::ShowTractors()
 
 // ---------------------------------------------------------------- crates, sprinklers and water
 
-static void Place(UInstancedStaticMeshComponent* Many, const TArray<FTransform>& Where)
+static void SetInstances(UInstancedStaticMeshComponent* Many, const TArray<FTransform>& Where)
 {
 	if (!Many) return;
 	if (Many->GetInstanceCount() == Where.Num())
@@ -356,7 +349,7 @@ void AWYCrew::ShowProps()
 	// The crate is held at its middle, so it stands half its height above the ground.
 	if (Crates && Crates->GetStaticMesh())
 		for (FTransform& T : Where) T.AddToTranslation(FVector(0, 0, -Crates->GetStaticMesh()->GetBoundingBox().Min.Z));
-	Place(Crates, Where);
+	SetInstances(Crates, Where);
 
 #if WY_MACHINES
 	const std::vector<wy::Spot>& Wet = Scene.sprinkled;

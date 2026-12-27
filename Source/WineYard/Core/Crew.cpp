@@ -4,9 +4,9 @@
 
 namespace wy
 {
-static constexpr float Pi = 3.14159265f;
+static constexpr float HalfTurn = 3.14159265f;
 static constexpr float WalkSpeed = 3.2f, CarrySpeed = 1.9f, DriveSpeed = 5.5f;
-static float clamp01(float v) { return std::fmin(std::fmax(v, 0.f), 1.f); }
+static float unitRange(float v) { return std::fmin(std::fmax(v, 0.f), 1.f); }
 
 // ---------------------------------------------------------------- hexagons
 
@@ -28,7 +28,7 @@ float hex::depth(float x, float y)
 	return Apothem - std::fmax(dy, 0.8660254f * dx + 0.5f * dy);
 }
 
-float Place::facing() const { return Pi + (float)turn * Pi / 3.f; }
+float Place::facing() const { return HalfTurn + (float)turn * HalfTurn / 3.f; }
 Spot Place::front(float out, float aside) const
 {
 	const Spot c = hex::centre(q, r);
@@ -134,7 +134,7 @@ std::vector<float> Crew::findPath(float x, float y, float tx, float ty) const
 			if (std::fabs(g.x - c.x) < 1.f || (g.x - c.x) * (px - c.x) < 0 || (g.y - c.y) * (py - c.y) < -1.f) return 1e9f;   // not over the beds
 			return d;
 		}
-		const float t = d > 0 ? clamp01(((c.x - px) * dx + (c.y - py) * dy) / (d * d)) : 0;
+		const float t = d > 0 ? unitRange(((c.x - px) * dx + (c.y - py) * dy) / (d * d)) : 0;
 		const float miss = std::hypot(px + dx * t - c.x, py + dy * t - c.y);
 		return d + (miss < 5.6f ? 200.f : 0.f);
 	};
@@ -240,10 +240,10 @@ FieldPose fieldPose(Act a, bool tractor, bool vines, int track, int side, float 
 		{
 			out.x = dir * (gone - end);
 			out.y = y;
-			out.heading = dir > 0 ? 0.f : Pi;
+			out.heading = dir > 0 ? 0.f : HalfTurn;
 			if (std::fabs(out.x) > end - 1.2f) out.still = false;      // nothing to do on the headland
 			if (out.still && vines && (a == Act::Harvest || a == Act::Prune || a == Act::Water || a == Act::Uproot || a == Act::Weed))
-				out.heading = k % 2 ? Pi / 2 : -Pi / 2;                 // towards the vines
+				out.heading = k % 2 ? HalfTurn / 2 : -HalfTurn / 2;                 // towards the vines
 			return out;
 		}
 		gone -= length;
@@ -447,7 +447,7 @@ void Crew::step(Hired& w, int index, float dt)
 		w.x = c.x + p.x; w.y = c.y + p.y; w.heading = p.heading; w.still = p.still;
 		carryVehicle();
 	}
-	else { w.still = true; w.heading = home.facing() + Pi; }           // facing the building
+	else { w.still = true; w.heading = home.facing() + HalfTurn; }           // facing the building
 	if (job.progress < 1) return;
 	const bool carries = job.act == Act::Harvest && !w.riding;
 	float& practice = w.practice[(int)job.act];
@@ -539,7 +539,7 @@ void Crew::raise(int i)
 	Hired& w = people[i];
 	w.wage = w.asks > 0 ? w.asks : std::fmax(w.wage + 3.f, std::round(w.wage * 1.1f));
 	w.asks = 0; w.askedDays = 0;
-	w.mood = clamp01(w.mood + 0.2f);
+	w.mood = unitRange(w.mood + 0.2f);
 }
 bool Crew::canTrain(int i, Act a) const { return i >= 0 && i < (int)people.size() && a < Act::Count && people[i].restDays <= 0 && people[i].practice[(int)a] <= 0.9f; }
 void Crew::train(int i, Act a, int restDays)
@@ -547,7 +547,7 @@ void Crew::train(int i, Act a, int restDays)
 	if (!canTrain(i, a)) return;
 	Hired& w = people[i];
 	w.practice[(int)a] = std::fmin(1.f, w.practice[(int)a] + 0.25f);
-	w.mood = clamp01(w.mood + 0.05f);
+	w.mood = unitRange(w.mood + 0.05f);
 	w.restDays = restDays;
 }
 void Crew::allow(int i, Act a, bool allowed)
@@ -573,7 +573,7 @@ void Crew::newDay(float comfort, bool inDebt)
 		}
 		const float target = 0.55f + 0.2f * comfort + std::fmin(0.2f, 0.4f * (w.wage / fair - 1.f)) - (inDebt ? 0.4f : 0.f) - (w.askedDays > 20 ? 0.3f : 0.f);
 		const float before = w.mood;
-		w.mood = clamp01(w.mood + (clamp01(target) - w.mood) * 0.04f);
+		w.mood = unitRange(w.mood + (unitRange(target) - w.mood) * 0.04f);
 		if (before >= 0.3f && w.mood < 0.3f) events.push_back({CrewEvent::Unhappy, w.name, w.wage, w.asks});
 		if (w.mood > 0.17f) continue;
 		events.push_back({CrewEvent::Left, w.name, w.wage, w.asks});

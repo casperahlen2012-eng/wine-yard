@@ -5,6 +5,8 @@
 namespace wy
 {
 static constexpr float Pi = 3.14159265f;
+// A day in the game lasts only three seconds, too short for a walk. Guests and sheep live by this slower clock.
+static constexpr float OutingSeconds = 40.f;
 
 const ClipInfo& info(Clip c)
 {
@@ -25,21 +27,44 @@ float CrewStage::random()
 	return (float)(rng & 0xFFFFFF) / 16777216.f;
 }
 
+CrewScene sceneOf(const Sim& sim)
+{
+	CrewScene scene;
+	scene.winter = sim.season() == 3;
+	scene.reputation = sim.reputation;
+	scene.tractorLevel = sim.level(Upgrade::Tractor);
+	const Weather sky = sim.forecast.empty() ? Weather::Sunny : sim.forecast[0];
+	const bool dry = sky == Weather::Sunny || sky == Weather::Cloudy || sky == Weather::Heat;
+	for (int i = 0; i < TileCount; i++)
+	{
+		const Tile& t = sim.tiles[i];
+		if (!t.owned) continue;
+		const int q = Sim::qOf(i), r = Sim::rOf(i);
+		if (t.kind == Kind::TastingRoom) scene.tasting = {q, r, t.turn, true};
+		if (t.kind == Kind::Sheep) scene.pen = {q, r, t.turn, true};
+		if (!t.planted()) continue;
+		scene.fields.push_back({q, r, t.weeds});
+		// The water tower feeds the fields around it in turns, each for one spell of weather out of three.
+		if (dry && !scene.winter && (sim.day / WeatherDays + i) % 3 == 0 && sim.near(i, Kind::WaterTower)) scene.sprinkled.push_back(hex::centre(q, r));
+	}
+	return scene;
+}
+
 void CrewStage::reset()
 {
 	people.clear(); visitors.clear(); sheep.clear(); yard.clear(); piles.clear(); machines.clear();
-	seenDay = -1; guestsToday = 0;
+	outing = -1; guests = 0;
 }
 
 void CrewStage::update(const Crew& crew, const CrewScene& scene, float real, float speed)
 {
 	const float game = real * speed;
 	clock += game;
-	if (scene.day != seenDay)
+	if ((int)(clock / OutingSeconds) != outing)
 	{
-		seenDay = scene.day;
-		guestsToday = scene.tasting.exists ? 2 + (int)random(0, 2.5f + scene.reputation / 25.f) : 0;
-		if (scene.winter) guestsToday /= 2;
+		outing = (int)(clock / OutingSeconds);
+		guests = scene.tasting.exists ? 2 + (int)random(0, 2.5f + scene.reputation / 25.f) : 0;
+		if (scene.winter) guests /= 2;
 	}
 	figures.clear();
 	showMachines(crew, scene, real, speed);
@@ -102,7 +127,7 @@ void CrewStage::showWorkers(const Crew& crew, float real, float speed)
 		const auto old = people.find(w.id);
 		Figure f = old != people.end() ? old->second : Figure();
 		if (old == people.end() || std::hypot(f.x - w.x, f.y - w.y) > 25.f) { f.x = w.x; f.y = w.y; f.heading = w.heading; f.scale = 0.05f; }
-		f.kind = Kind::Worker; f.key = w.id; f.look = w.look; f.worker = i;
+		f.kind = Creature::Worker; f.key = w.id; f.look = w.look; f.worker = i;
 		f.vehicle = w.riding ? w.vehicle : -1;
 		f.tool = HandTool::None;
 
@@ -264,10 +289,10 @@ void CrewStage::runVisitors(const Crew& crew, const CrewScene& scene, float game
 	if (!room.exists && visitors.empty()) return;
 	auto terrace = [&](int s) { return room.front(s % 2 ? 6.9f : 8.1f, ((float)s - 2.5f) * 1.15f); };
 	const Spot arrive = crew.farthest(room.front(8));
-	if (room.exists && scene.dayPart > 0.3f && scene.dayPart < 0.75f && guestsToday > 0 && visitors.size() < 6 && random() < game * 0.35f)
+	if (room.exists && guests > 0 && visitors.size() < 6 && random() < game * 0.35f)
 	{
 		Mover m;
-		m.f.kind = Kind::Visitor; m.f.key = nextKey++; m.f.look = (int)random(0, 5.99f);
+		m.f.kind = Creature::Visitor; m.f.key = nextKey++; m.f.look = (int)random(0, 5.99f);
 		m.f.x = arrive.x; m.f.y = arrive.y; m.f.scale = 0.05f;
 		for (int s = 0; s < 6 && m.place < 0; s++)
 		{
@@ -277,7 +302,7 @@ void CrewStage::runVisitors(const Crew& crew, const CrewScene& scene, float game
 		}
 		if (m.place >= 0)
 		{
-			guestsToday--;
+			guests--;
 			const Spot t = terrace(m.place);
 			m.path = crew.findPath(m.f.x, m.f.y, t.x, t.y);
 			visitors.push_back(m);
@@ -315,7 +340,7 @@ void CrewStage::runSheep(const Crew& crew, const CrewScene& scene, float game)
 		for (int i = 0; i < 5; i++)
 		{
 			Mover m;
-			m.f.kind = i < 3 ? Kind::Sheep : Kind::Lamb;
+			m.f.kind = i < 3 ? Creature::Sheep : Creature::Lamb;
 			m.f.key = nextKey++; m.f.look = i;
 			m.f.scale = random(0.93f, 1.07f);
 			const Spot s = pen.front(7.f + (float)(i % 2), ((float)i - 2.f) * 1.2f);
@@ -323,8 +348,8 @@ void CrewStage::runSheep(const Crew& crew, const CrewScene& scene, float game)
 			m.wait = random(1, 6);
 			sheep.push_back(m);
 		}
-	// The herd moves on every other day: a weedy field close by without people at work.
-	const int turn = scene.day / 2;
+	// The herd moves on every other outing: a weedy field close by without people at work.
+	const int turn = outing / 2;
 	auto known = [&](int key) { for (const CrewScene::Field& f : scene.fields) if (f.q * 1000 + f.r == key) return true; return false; };
 	int field = sheep[0].place;
 	if (sheep[0].step != turn || !known(field))
@@ -389,7 +414,7 @@ static Spot around(const Place& home, float angle, float radius)
 
 void CrewStage::placeYard(const Place& home)
 {
-	auto add = [&](Kind k, int look, float angle)
+	auto add = [&](Creature k, int look, float angle)
 	{
 		Mover m;
 		const Spot s = around(home, angle, 7.6f);
@@ -397,10 +422,10 @@ void CrewStage::placeYard(const Place& home)
 		m.angle = angle; m.wait = random(0, 5);
 		yard.push_back(m);
 	};
-	add(Kind::Dog, 0, 0.55f);
-	add(Kind::Cat, 0, -0.6f);
-	add(Kind::Rooster, 0, 1.5f);
-	for (int i = 0; i < 4; i++) add(Kind::Hen, i, 1.1f + 0.35f * (float)i);
+	add(Creature::Dog, 0, 0.55f);
+	add(Creature::Cat, 0, -0.6f);
+	add(Creature::Rooster, 0, 1.5f);
+	for (int i = 0; i < 4; i++) add(Creature::Hen, i, 1.1f + 0.35f * (float)i);
 }
 
 void CrewStage::runYard(const Crew& crew, float game)
@@ -410,7 +435,7 @@ void CrewStage::runYard(const Crew& crew, float game)
 	const Hired& me = crew.people[0];
 	for (Mover& m : yard)
 	{
-		const bool dog = m.f.kind == Kind::Dog, cat = m.f.kind == Kind::Cat;
+		const bool dog = m.f.kind == Creature::Dog, cat = m.f.kind == Creature::Cat;
 		m.wait -= game;
 		if (dog && m.wait <= 0)
 		{
