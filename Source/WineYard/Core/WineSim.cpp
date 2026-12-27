@@ -12,8 +12,6 @@ static float clamp01(float v) { return std::fmin(std::fmax(v, 0.f), 1.f); }
 static float ramp(float v, float a, float b) { return clamp01((v - a) / (b - a)); }
 static std::string euro(float v) { char b[32]; std::snprintf(b, sizeof b, "€%d", (int)std::lround(v)); return b; }
 static std::string num(float v) { char b[32]; std::snprintf(b, sizeof b, "%d", (int)std::lround(v)); return b; }
-// The door of the house, in metres from the centre of its tile.
-static constexpr float DoorX = -5.f, DoorY = 0.f;
 
 float Sim::random()
 {
@@ -39,9 +37,9 @@ Sim::Sim(uint32_t seed)
 	marketIndex.assign((int)Variety::Count, 1.f);
 	demand.assign((int)Variety::Count, 1.f);
 	makeWorld();
-	Worker me;
-	me.name = "Jij"; me.self = true; me.x = DoorX - 4; me.y = DoorY;
-	workers.push_back(me);
+	tellCrew();
+	const Spot door = crew.home.front(8);
+	crew.people[0].x = door.x; crew.people[0].y = door.y;
 	addBottles(Variety::Mamie, -11, 12, 71, true);
 	for (int i = 0; i < 6; i++) forecast.push_back(weatherFor(day + i * WeatherDays));
 	forecast[0] = Weather::Sunny;
@@ -154,6 +152,7 @@ std::string Sim::place(Kind k, int i, int turn)
 	tiles[i].kind = k;
 	tiles[i].turn = (turn % 6 + 6) % 6;
 	revision++;
+	tellCrew();
 	addXp(10.f + info(k).cost * 0.03f);
 	if (k != Kind::Field) sayAt(Tone::Good, info(k).name, info(k).blurb, i);
 	return "";
@@ -181,6 +180,7 @@ std::string Sim::move(int from, int to, int turn)
 	tiles[to].state = tiles[from].state;
 	tiles[from].state = FieldState::Overgrown;
 	revision++;
+	tellCrew();
 	return "";
 }
 
@@ -401,6 +401,9 @@ void Sim::newDay()
 	}
 	if (day % 18 == 0) rollContract();
 	if (day % MonthDays == 0) newMonth();
+	crew.newDay((has(Kind::WorkerHouse) ? 0.5f : 0.f) + 0.125f * (float)level(Upgrade::Tools), money < 0);
+	for (const CrewEvent& e : crew.events) say(e.type == CrewEvent::AsksRaise ? Tone::Info : Tone::Bad, e.title(), e.text());
+	crew.events.clear();
 	if (day % 3 == 0) runRules();
 }
 
@@ -411,11 +414,11 @@ void Sim::newMonth()
 	if (money < -400)
 	{
 		// The bank steps in, so that a bad year never ends the game.
-		for (size_t i = workers.size(); i-- > 1;) fire((int)i);
+		for (int i = (int)crew.people.size(); i-- > 1;) crew.fire(i);
 		loan += 600; money += 600;
 		say(Tone::Bad, "De bank helpt je", "Je stond te ver in het rood. Het personeel is vertrokken en je lening is €600 hoger.");
 	}
-	if (month() % 2 == 0) rollCandidates();
+	if (month() % 2 == 0) crew.rollCandidates(4, reputation, [this] { return random(); });
 	std::string title = monthName(month());
 	title[0] = (char)(title[0] - 32);
 	say(Tone::Info, title, monthAdvice(month()));
@@ -474,8 +477,15 @@ Task Sim::nextTask(int i) const
 }
 void Sim::addJob(Task t, int tile, int lot, float paid, Variety v, bool cutting)
 {
+	Work w;
+	w.act = (Act)(int)t;
+	if (tile >= 0) { w.q = qOf(tile); w.r = rOf(tile); w.vines = tiles[tile].planted(); }
+	w.tractor = usesTractor(t);
+	w.machine = (t == Task::Press && level(Upgrade::Press) >= 3) || (t == Task::Bottle && level(Upgrade::Bottling) >= 3);
+	w.urgent = t == Task::Harvest || t == Task::Press;
+	w.seconds = taskSeconds(t);
 	Job j;
-	j.id = nextId++; j.task = t; j.tile = tile; j.lot = lot; j.paid = paid; j.variety = v; j.cutting = cutting;
+	j.id = crew.add(w); j.task = t; j.tile = tile; j.lot = lot; j.paid = paid; j.variety = v; j.cutting = cutting;
 	jobs.push_back(j);
 }
 std::string Sim::order(Task t, int tile, Variety v, bool cutting)
@@ -492,8 +502,8 @@ std::string Sim::cancel(int tile)
 	for (size_t i = 0; i < jobs.size(); i++)
 		if (jobs[i].tile == tile)
 		{
-			for (Worker& w : workers) if (w.job == jobs[i].id) { w.job = -1; w.working = w.moving = false; w.path.clear(); }
-			if (jobs[i].progress <= 0) money += jobs[i].paid;
+			if (progress(jobs[i]) <= 0) money += jobs[i].paid;
+			crew.cancel(jobs[i].id);
 			jobs.erase(jobs.begin() + (long)i);
 			return "";
 		}
@@ -649,6 +659,7 @@ std::string Sim::upgrade(Upgrade u)
 	money -= cost;
 	upgrades[(int)u]++;
 	if (u == Upgrade::House) reputation = std::fmin(100.f, reputation + 6);
+	if (u == Upgrade::Tractor) tellCrew();
 	if (u == Upgrade::Foreman) rules = {true, true, true, true, false, true, true};
 	revision++;
 	addXp(20.f + cost * 0.02f);
@@ -658,23 +669,45 @@ std::string Sim::upgrade(Upgrade u)
 int Sim::workerLimit() const { return 1 + 2 * count(Kind::WorkerHouse); }
 std::string Sim::hire(int c)
 {
-	if (c < 0 || c >= (int)candidates.size()) return "Deze persoon heeft ander werk gevonden.";
-	if ((int)workers.size() >= workerLimit()) return "Plaats een personeelshuis voor meer mensen.";
-	if (money < candidates[c].wage) return "Je kunt de eerste maand loon niet betalen.";
-	Worker w = candidates[c];
-	corner(index(0, 0), 3, w.x, w.y);
-	candidates.erase(candidates.begin() + c);
-	workers.push_back(w);
+	if (c < 0 || c >= (int)crew.candidates.size()) return "Deze persoon heeft ander werk gevonden.";
+	if ((int)crew.people.size() >= workerLimit()) return "Plaats een personeelshuis voor meer mensen.";
+	const Hired w = crew.candidates[c];
+	if (money < w.wage) return "Je kunt de eerste maand loon niet betalen.";
+	crew.hire(c);
 	addXp(20);
 	say(Tone::Good, "In dienst", w.name + " begint vandaag, voor " + euro(w.wage) + " per maand.");
 	return "";
 }
-std::string Sim::fire(int i)
+std::string Sim::fire(int i) { return crew.fire(i) ? "" : "Je kunt jezelf niet ontslaan."; }
+std::string Sim::raise(int i)
 {
-	if (i <= 0 || i >= (int)workers.size()) return "Je kunt jezelf niet ontslaan.";
-	for (Job& j : jobs) if (j.worker == i) j.worker = -1; else if (j.worker > i) j.worker--;
-	workers.erase(workers.begin() + i);
+	if (i <= 0 || i >= (int)crew.people.size()) return "Jezelf geef je geen opslag.";
+	crew.raise(i);
 	return "";
+}
+std::string Sim::train(int i, Task t)
+{
+	if (!crew.canTrain(i, (Act)(int)t)) return "Deze cursus kan nu niet.";
+	const float cost = crew.trainingCost(crew.people[i], (Act)(int)t);
+	if (money < cost) return "Je hebt " + euro(cost) + " nodig.";
+	money -= cost;
+	crew.train(i, (Act)(int)t, MonthDays);
+	return "";
+}
+void Sim::tellCrew()
+{
+	std::vector<Crew::Land> land;
+	for (int i = 0; i < TileCount; i++)
+	{
+		const Tile& t = tiles[i];
+		if (!t.owned) continue;
+		land.push_back({qOf(i), rOf(i), t.kind == Kind::Field});
+		if (t.kind == Kind::House) crew.home = {qOf(i), rOf(i), t.turn, true};
+		if (t.kind == Kind::TractorBarn) crew.garage = {qOf(i), rOf(i), t.turn, true};
+	}
+	crew.setLand(land);
+	static const int tractors[] = {0, 1, 1, 2};
+	crew.setVehicles(tractors[level(Upgrade::Tractor)], level(Upgrade::Tractor) >= 3);
 }
 float Sim::loanLimit() const { return 200.f + 150.f * (float)level() + 25.f * reputation; }
 std::string Sim::borrow(float a)
@@ -696,7 +729,7 @@ float Sim::monthlyCosts() const
 	float fixed = 0, wages = 0;
 	for (const Tile& t : tiles) if (t.owned) fixed += info(t.kind).upkeep;
 	fixed += 60.f * (float)level(Upgrade::Foreman) + 8.f * (float)level(Upgrade::Tractor);
-	for (const Worker& w : workers) wages += w.wage;
+	wages = crew.wages();
 	return fixed * (has(Kind::Solar) ? 0.5f : 1.f) + wages + loan * 0.01f;
 }
 float Sim::tankCapacity() const
@@ -805,23 +838,6 @@ std::string Sim::deliverContract(int id)
 	return "Deze bestelling is verlopen.";
 }
 
-void Sim::rollCandidates()
-{
-	static const char* first[] = {"Amélie", "Luc", "Margaux", "Étienne", "Camille", "Baptiste", "Inès", "Rémi", "Solène", "Yanis", "Claire", "Mathieu", "Noémie", "Hugo", "Fatima", "Olivier"};
-	static const char* last[] = {"Garnier", "Perrin", "Lefèvre", "Roux", "Blanc", "Marchand", "Benali", "Chevalier", "Fabre", "Girard"};
-	candidates.clear();
-	for (int i = 0; i < 4; i++)
-	{
-		Worker w;
-		w.name = std::string(first[pick(16)]) + " " + last[pick(10)];
-		w.skill = std::round(random(0.65f, 1.15f + reputation / 120.f) * 20.f) / 20.f;
-		w.wage = std::round(25.f + 45.f * w.skill * w.skill);
-		w.look = pick(6);
-		w.specialty = (Task)pick((int)Task::Uproot);
-		candidates.push_back(w);
-	}
-}
-
 // ---------------------------------------------------------------- automatic work
 
 void Sim::runRules()
@@ -829,7 +845,7 @@ void Sim::runRules()
 	if (!level(Upgrade::Foreman)) return;
 	if (rules.winery) runWinery();
 	int queued = (int)jobs.size();
-	const int limit = 3 + 3 * (int)workers.size();
+	const int limit = 3 + 3 * (int)crew.people.size();
 	auto give = [&](Task t, int i) { if (queued < limit && order(t, i).empty()) queued++; };
 	for (int i = 0; rules.harvest && i < TileCount; i++) if (tiles[i].planted() && tiles[i].ripeness >= 1.01f) give(Task::Harvest, i);
 	for (int i = 0; i < TileCount; i++)
@@ -856,97 +872,18 @@ void Sim::runWinery()
 	}
 }
 
-// ---------------------------------------------------------------- workers
+// ---------------------------------------------------------------- work that gets done
 
 bool Sim::usesTractor(Task t) const { return level(Upgrade::Tractor) > 0 && (t == Task::Clear || t == Task::Till || t == Task::Fertilize || t == Task::Spray); }
-float Sim::taskSeconds(Task t, const Worker& w) const
+float Sim::taskSeconds(Task t) const
 {
-	static const float tools[] = {0.62f, 1.f, 1.45f, 2.1f, 3.f}, tractor[] = {1, 2.2f, 4, 7}, machine[] = {0.6f, 1, 2.2f, 5};
-	float speed = w.skill * (!w.self && w.specialty == t ? 1.3f : 1.f);
-	if (usesTractor(t)) speed *= tractor[level(Upgrade::Tractor)];
-	else if (t == Task::Press) speed *= machine[level(Upgrade::Press)];
-	else if (t == Task::Bottle) speed *= machine[level(Upgrade::Bottling)];
-	else speed *= tools[level(Upgrade::Tools)];
-	return info(t).seconds / speed;
+	static const float tools[] = {0.62f, 1.f, 1.45f, 2.1f, 3.f}, tractor[] = {1, 2.2f, 4, 5}, machine[] = {0.6f, 1, 2.2f, 5};
+	return info(t).seconds / (usesTractor(t) ? tractor[level(Upgrade::Tractor)] : t == Task::Press ? machine[level(Upgrade::Press)]
+		: t == Task::Bottle ? machine[level(Upgrade::Bottling)] : tools[level(Upgrade::Tools)]);
 }
+float Sim::progress(const Job& j) const { const Work* w = crew.find(j.id); return w ? w->progress : 0.f; }
 
-// People walk over the paths between the tiles: from corner to corner along the edges.
-void Sim::route(Worker& w, float tx, float ty)
-{
-	w.path.clear();
-	w.moving = true;
-	const int from = tileAt(w.x, w.y), to = tileAt(tx, ty);
-	if (from >= 0 && to >= 0 && from != to)
-	{
-		struct Node { float x, y; int back = -1; int links[6]; int count = 0; };
-		std::vector<Node> nodes;
-		auto find = [&](float x, float y) {
-			for (size_t n = 0; n < nodes.size(); n++) if (std::fabs(nodes[n].x - x) + std::fabs(nodes[n].y - y) < 0.5f) return (int)n;
-			Node n; n.x = x; n.y = y; nodes.push_back(n);
-			return (int)nodes.size() - 1; };
-		auto link = [&](int a, int b) { Node& n = nodes[a]; for (int k = 0; k < n.count; k++) if (n.links[k] == b) return; if (n.count < 6) n.links[n.count++] = b; };
-		for (int i = 0; i < TileCount; i++)
-		{
-			if (!tiles[i].owned && i != from && i != to) continue;
-			int c[6];
-			for (int k = 0; k < 6; k++) { float x, y; corner(i, k, x, y); c[k] = find(x, y); }
-			for (int k = 0; k < 6; k++) { link(c[k], c[(k + 1) % 6]); link(c[(k + 1) % 6], c[k]); }
-		}
-		auto closest = [&](int tile, float x, float y) {
-			int best = 0; float d = 1e9f;
-			for (int k = 0; k < 6; k++) { float a, b; corner(tile, k, a, b); const float e = std::hypot(a - x, b - y); if (e < d) { d = e; best = find(a, b); } }
-			return best; };
-		// Search backwards from the goal, so that the links lead the way.
-		const int start = closest(from, w.x, w.y), goal = closest(to, tx, ty);
-		std::vector<int> open{goal};
-		nodes[goal].back = goal;
-		for (size_t h = 0; h < open.size() && nodes[start].back < 0; h++)
-			for (int k = 0; k < nodes[open[h]].count; k++) { const int n = nodes[open[h]].links[(k + w.look) % nodes[open[h]].count]; if (nodes[n].back < 0) { nodes[n].back = open[h]; open.push_back(n); } }
-		if (nodes[start].back >= 0)
-			for (int n = start;; n = nodes[n].back) { w.path.push_back(nodes[n].x); w.path.push_back(nodes[n].y); if (n == goal) break; }
-	}
-	w.path.push_back(tx); w.path.push_back(ty);
-}
-
-void Sim::assignJobs()
-{
-	for (int i = 0; i < (int)workers.size(); i++)
-	{
-		Worker& w = workers[i];
-		if (w.job >= 0) continue;
-		Job* best = nullptr;
-		float bestScore = 1e9f, x = 0, y = 0;
-		for (Job& j : jobs)
-		{
-			if (j.worker >= 0) continue;
-			x = DoorX; y = DoorY;
-			if (j.tile >= 0) centre(j.tile, x, y);
-			const float score = std::hypot(x - w.x, y - w.y) + (float)(j.id - jobs.front().id) * 2.f - (w.specialty == j.task && !w.self ? 25.f : 0.f) - (j.task == Task::Harvest ? 60.f : 0.f);
-			if (score < bestScore) { bestScore = score; best = &j; }
-		}
-		if (!best) continue;
-		best->worker = i;
-		w.job = best->id;
-		x = DoorX; y = DoorY;
-		if (best->tile >= 0) { centre(best->tile, x, y); x -= rowHalfLength(0); y += rowY(0); }
-		route(w, x, y);
-	}
-}
-void Sim::moveWorker(Worker& w, float seconds)
-{
-	const bool ride = w.job >= 0 && jobById(w.job) && usesTractor(jobById(w.job)->task);
-	float left = seconds * (ride ? 7.f : 4.2f);
-	while (left > 0 && !w.path.empty())
-	{
-		const float dx = w.path[0] - w.x, dy = w.path[1] - w.y, d = std::hypot(dx, dy);
-		if (d > 0.01f) w.heading = std::atan2(dy, dx);
-		if (d <= left) { w.x = w.path[0]; w.y = w.path[1]; left -= d; w.path.erase(w.path.begin(), w.path.begin() + 2); }
-		else { w.x += dx / d * left; w.y += dy / d * left; left = 0; }
-	}
-	w.moving = !w.path.empty();
-}
-
-void Sim::finish(Job job, Worker& w)
+void Sim::finish(const Job& job)
 {
 	if (job.task == Task::Press) { pressNow(job.lot, job.lot); return; }
 	if (job.task == Task::Bottle) { bottleNow(job.lot); return; }
@@ -986,7 +923,6 @@ void Sim::finish(Job job, Worker& w)
 	}
 	default: break;
 	}
-	if (!w.self) w.skill = std::fmin(2.f, w.skill + 0.002f);
 	revision++;
 }
 
@@ -996,41 +932,17 @@ void Sim::advance(float seconds)
 	{
 		const float dt = std::fmin(seconds, 0.25f);
 		seconds -= dt;
-		assignJobs();
-		for (int i = 0; i < (int)workers.size(); i++)
-		{
-			Worker& w = workers[i];
-			w.working = false;
-			if (w.moving) { moveWorker(w, dt); continue; }
-			if (w.job < 0)
+		crew.advance(dt);
+		const std::vector<Work> done = std::move(crew.finished);
+		crew.finished.clear();
+		for (const Work& w : done)
+			for (size_t i = 0; i < jobs.size(); i++) if (jobs[i].id == w.id)
 			{
-				const float hx = DoorX - 2.f, hy = (float)(i % 5) * 1.3f - 2.6f;       // wait in front of the house
-				if (std::hypot(w.x - hx, w.y - hy) > 6.f) route(w, hx, hy);
-				continue;
+				const Job job = jobs[i];
+				jobs.erase(jobs.begin() + (long)i);
+				finish(job);
+				break;
 			}
-			Job* job = nullptr;
-			for (Job& j : jobs) if (j.id == w.job) job = &j;
-			if (!job) { w.job = -1; continue; }
-			w.working = true;
-			job->progress += dt / taskSeconds(job->task, w);
-			if (job->tile >= 0)
-			{
-				// Walk up and down beside the rows while the work goes on.
-				float cx, cy;
-				centre(job->tile, cx, cy);
-				const float p = std::fmin(job->progress, 0.999f) * RowsPerField;
-				const int row = (int)p;
-				const bool back = row % 2 == 1;
-				w.x = cx + (back ? 1.f - 2.f * (p - (float)row) : 2.f * (p - (float)row) - 1.f) * rowHalfLength(row);
-				w.y = cy + rowY(row) - RowGap * 0.45f;
-				w.heading = back ? 3.14159f : 0.f;
-			}
-			if (job->progress < 1) continue;
-			const Job done = *job;
-			jobs.erase(jobs.begin() + (job - jobs.data()));
-			w.job = -1; w.working = false;
-			finish(done, w);
-		}
 		dayPart += dt / DaySeconds;
 		if (dayPart >= 1) { dayPart -= 1; newDay(); }
 	}
@@ -1088,12 +1000,8 @@ template <class A> void Sim::io(A& a)
 	list(a, tiles, [&](Tile& t) {
 		a.enumeration(t.ground); a.enumeration(t.soil); a(t.owned); a.enumeration(t.kind); a(t.turn); a.enumeration(t.state); a.enumeration(t.variety);
 		a(t.maturity); a(t.age); a(t.moisture); a(t.fertility); a(t.weeds); a(t.disease); a(t.health); a(t.ripeness); a(t.crop); a(t.pruned); a(t.harvested); });
-	auto person = [&](Worker& w) {
-		a(w.name); a(w.skill); a(w.wage); a(w.look); a.enumeration(w.specialty); a(w.self); a(w.x); a(w.y); a(w.heading); a(w.job); a(w.moving);
-		list(a, w.path, [&](float& f) { a(f); }); };
-	list(a, workers, person);
-	list(a, candidates, person);
-	list(a, jobs, [&](Job& j) { a(j.id); a.enumeration(j.task); a(j.tile); a(j.lot); a.enumeration(j.variety); a(j.cutting); a(j.progress); a(j.worker); a(j.paid); });
+	crew.io(a);
+	list(a, jobs, [&](Job& j) { a(j.id); a.enumeration(j.task); a(j.tile); a(j.lot); a.enumeration(j.variety); a(j.cutting); a(j.paid); });
 	list(a, grapes, [&](GrapeLot& g) { a(g.id); a.enumeration(g.variety); a(g.kg); a(g.quality); a(g.age); });
 	list(a, wines, [&](WineLot& l) { a(l.id); a.enumeration(l.variety); a(l.vintage); a(l.litres); a(l.quality); a(l.days); a.enumeration(l.stage); });
 	list(a, bottles, [&](BottleLot& b) { a(b.id); a.enumeration(b.variety); a(b.vintage); a(b.count); a(b.quality); a(b.days); a(b.old); });
@@ -1102,19 +1010,20 @@ template <class A> void Sim::io(A& a)
 std::string Sim::save() const
 {
 	Writer w;
-	w.out = "WINEYARD2 ";
+	w.out = "WINEYARD3 ";
 	const_cast<Sim*>(this)->io(w);
 	return w.out;
 }
 bool Sim::load(const std::string& text)
 {
-	if (text.compare(0, 10, "WINEYARD2 ") != 0) return false;
+	if (text.compare(0, 10, "WINEYARD3 ") != 0) return false;
 	Reader r{text.data() + 10, text.data() + text.size()};
 	Sim s(1);
 	s.io(r);
 	const bool sound = r.ok && s.tiles.size() == tiles.size() && s.upgrades.size() == upgrades.size() && s.marketIndex.size() == marketIndex.size()
-		&& s.demand.size() == demand.size() && s.forecast.size() == 6 && !s.workers.empty();
+		&& s.demand.size() == demand.size() && s.forecast.size() == 6;
 	if (!sound) return false;
+	s.tellCrew();
 	s.notes.clear();
 	s.revision = revision + 1;
 	*this = s;

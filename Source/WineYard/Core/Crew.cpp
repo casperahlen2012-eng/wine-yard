@@ -523,7 +523,7 @@ bool Crew::fire(int i)
 float Crew::fairWage(const Hired& w) const
 {
 	const float s = w.skill + 0.25f * *std::max_element(w.practice, w.practice + (int)Act::Count);
-	return std::round(3.f + 8.f * s * s);
+	return std::round(25.f + 45.f * s * s);
 }
 float Crew::trainingCost(const Hired& w, Act a) const { return std::round((90.f + 210.f * w.practice[(int)a]) / 10.f) * 10.f; }
 float Crew::speedOf(const Hired& w, Act a) const
@@ -537,7 +537,7 @@ void Crew::raise(int i)
 {
 	if (i <= 0 || i >= (int)people.size()) return;
 	Hired& w = people[i];
-	w.wage = w.asks > 0 ? w.asks : std::fmax(w.wage + 1.f, std::round(w.wage * 1.1f));
+	w.wage = w.asks > 0 ? w.asks : std::fmax(w.wage + 3.f, std::round(w.wage * 1.1f));
 	w.asks = 0; w.askedDays = 0;
 	w.mood = clamp01(w.mood + 0.2f);
 }
@@ -566,14 +566,14 @@ void Crew::newDay(float comfort, bool inDebt)
 		w.daysHere++;
 		const float fair = fairWage(w);
 		if (w.asks > 0) w.askedDays++;
-		else if (w.daysHere % 16 == 0 && fair > w.wage * 1.12f)
+		else if (w.daysHere % 60 == 0 && fair > w.wage * 1.12f)
 		{
 			w.asks = fair; w.askedDays = 0;
 			events.push_back({CrewEvent::AsksRaise, w.name, w.wage, w.asks});
 		}
-		const float target = 0.55f + 0.2f * comfort + std::fmin(0.2f, 0.4f * (w.wage / fair - 1.f)) - (inDebt ? 0.4f : 0.f) - (w.askedDays > 5 ? 0.3f : 0.f);
+		const float target = 0.55f + 0.2f * comfort + std::fmin(0.2f, 0.4f * (w.wage / fair - 1.f)) - (inDebt ? 0.4f : 0.f) - (w.askedDays > 20 ? 0.3f : 0.f);
 		const float before = w.mood;
-		w.mood = clamp01(w.mood + (clamp01(target) - w.mood) * 0.12f);
+		w.mood = clamp01(w.mood + (clamp01(target) - w.mood) * 0.04f);
 		if (before >= 0.3f && w.mood < 0.3f) events.push_back({CrewEvent::Unhappy, w.name, w.wage, w.asks});
 		if (w.mood > 0.17f) continue;
 		events.push_back({CrewEvent::Left, w.name, w.wage, w.asks});
@@ -585,7 +585,7 @@ std::string CrewEvent::title() const { return type == AsksRaise ? "Opslag gevraa
 std::string CrewEvent::text() const
 {
 	auto euro = [](float v) { return "€" + std::to_string((int)std::lround(v)); };
-	if (type == AsksRaise) return name + " heeft veel geleerd en vraagt " + euro(asks) + " per dag in plaats van " + euro(wage) + ".";
+	if (type == AsksRaise) return name + " heeft veel geleerd en vraagt " + euro(asks) + " per maand in plaats van " + euro(wage) + ".";
 	if (type == Unhappy) return name + " denkt erover om weg te gaan. Opslag kan helpen.";
 	return name + " was hier niet meer gelukkig en is vertrokken.";
 }

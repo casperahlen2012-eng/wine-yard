@@ -2,6 +2,7 @@
 // economy can be compiled and tested on any machine (see Tests/).
 // Units: metres, euros, litres, kilograms and calendar days (12 months of 30 days).
 #pragma once
+#include "Crew.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -15,7 +16,8 @@ constexpr int TileCount = GridSize * GridSize;     // some of these fall outside
 constexpr float HexRadius = 12.f;                  // centre to corner; two corners point along X, so x = 18 q
 constexpr float FieldRadius = 9.2f;                // the part inside the path and the fence
 constexpr int RowsPerField = 6;                    // vine rows run along X
-constexpr float RowGap = 2.3f, VineGap = 2.f;
+constexpr float RowGap = 2.6f, VineGap = 2.f;
+constexpr float RidgeHeight = 0.25f;               // the vines stand on a ridge of earth
 constexpr int MaxLevel = 30;
 
 // ---- The calendar follows a real French wine year. Day 0 is 1 January.
@@ -69,29 +71,14 @@ struct Tile
 	bool planted() const { return field() && state == FieldState::Planted; }
 };
 
-struct Worker
+struct Job                                         // what the work is for; who does it and how far it is, is in Sim::crew
 {
-	std::string name;
-	float skill = 1, wage = 0;                     // wage per month
-	int look = 0;
-	Task specialty = Task::Harvest;
-	bool self = false;
-	float x = 0, y = 0, heading = 0;
-	int job = -1;
-	bool working = false, moving = false;
-	std::vector<float> path;                       // x, y pairs still to walk
-};
-
-struct Job
-{
-	int id = 0;
+	int id = 0;                                    // the same as Work::id
 	Task task = Task::Clear;
 	int tile = -1;                                 // -1 for work inside the winery
 	int lot = -1;
 	Variety variety = Variety::Merlot;
 	bool cutting = false;
-	float progress = 0;
-	int worker = -1;
 	float paid = 0;
 };
 
@@ -117,6 +104,9 @@ public:
 	std::string upgrade(Upgrade u);
 	std::string hire(int candidate);
 	std::string fire(int worker);
+	std::string raise(int worker);
+	std::string train(int worker, Task t);         // a course, which costs money
+	void allow(int worker, Task t, bool allowed) { crew.allow(worker, (Act)(int)t, allowed); }
 	// Inside the winery
 	std::string startWine(int grapeLot);           // red goes to the vat, white to the press
 	std::string pressWine(int wineLot);            // red, after fermenting on the skins
@@ -176,7 +166,8 @@ public:
 
 	float expectedQuality(const Tile& t) const;
 	float expectedKg(int tile) const;
-	float taskSeconds(Task t, const Worker& w) const;
+	float taskSeconds(Task t) const;               // for somebody with skill 1
+	float progress(const Job& j) const;            // 0..1
 	float bottlePrice(Variety v, float quality) const;
 	float grapePrice(const GrapeLot& g) const;
 	float stageDays(const WineLot& w) const;       // length of this stage; 0 when it waits for the player
@@ -202,7 +193,7 @@ public:
 	int day = StartDay;
 	float dayPart = 0;
 	std::vector<Tile> tiles;
-	std::vector<Worker> workers, candidates;
+	Crew crew;                                     // people and tractors; people[0] is the player
 	std::vector<Job> jobs;
 	std::vector<GrapeLot> grapes;
 	std::vector<WineLot> wines;
@@ -233,14 +224,11 @@ private:
 	void growField(int i, Weather w);
 	Weather weatherFor(int dayNumber);
 	void changeWeather();
-	void rollCandidates();
 	void rollContract();
 	void runRules();
 	void runWinery();
-	void assignJobs();
-	void moveWorker(Worker& w, float seconds);
-	void route(Worker& w, float tx, float ty);
-	void finish(Job job, Worker& w);
+	void tellCrew();                               // after a change of land, buildings or tractors
+	void finish(const Job& job);
 	void pressNow(int grapeLot, int wineLot);
 	void bottleNow(int lot);
 	void addBottles(Variety v, int vintage, int count, float quality, bool old);

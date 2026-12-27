@@ -23,7 +23,7 @@ varieties and upgrades. The winemaking follows the real year: grapes are ripe in
 - The land is flat at height 0, the water lies at -1.0 m. The world has radius 12 tiles.
 - `Tile.turn` is 0..5 steps of 60 degrees from +X towards +Y (positive yaw in Unreal).
 - A tile model has its origin at the tile centre, stays within 9.5 m, has no ground, and its front on -X, towards the camera.
-- Fields: 6 ridges along X inside a radius of 9.2 m. Rows and vines: `rowY`, `rowHalfLength`, `vinesInRow`.
+- Fields: 6 ridges along X, 2.6 m apart and 0.25 m high, inside a radius of 9.2 m. Rows and vines: `rowY`, `rowHalfLength`, `vinesInRow`.
 - People walk over the pebble paths on the tile edges.
 
 | Tile (`wy::Kind`) | Level | Model | Effect |
@@ -61,6 +61,11 @@ Then 60 days of rest, then bottle or barrel. A barrel wine is best after `barrel
 level 10 after about 3.4 years, so quests should give roughly as much xp as the work does: then the tractor barn comes in year 2.
 `Sim::reward(euros, xp, reputation)` and `addXp` are for quests and events. Goals, letters and the competition are not in Sim;
 they belong to `wy::Story`.
+
+## People and work
+Who works, where they walk and how far a job is: `Sim.crew` (`wy::Crew`, `crew.people[0]` is the player, `crew.candidates`,
+`crew.vehicles`). `Sim.jobs` says what each job is for; `Sim::progress(job)` how far it is. Wages are per month.
+Hire, fire, raise and train go through Sim.
 
 ## Branches
 Branch from `claude/project-thread-648ch7`, open a pull request back into it, and keep to your own files. The lead merges

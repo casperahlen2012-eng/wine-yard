@@ -142,7 +142,7 @@ static void career(uint32_t seed, int years)
 			const Tile& t = s.tiles[i];
 			if (!t.field()) continue;
 			ready += t.state != FieldState::Planted;
-			if (s.jobs.size() >= 2 + s.workers.size() * 2 && t.ripeness < 1) continue;
+			if (s.jobs.size() >= 2 + s.crew.people.size() * 2 && t.ripeness < 1) continue;
 			if (t.planted())
 			{
 				if (t.ripeness >= 1) s.order(Task::Harvest, i);
@@ -162,7 +162,7 @@ static void career(uint32_t seed, int years)
 			for (int i = 0; i < TileCount; i++) if (s.canPlace((Kind)k, i).empty()) { s.place((Kind)k, i); break; }
 		}
 		if (s.money > 500) s.hire(0);
-		if (s.dayOfYear() == 0 && s.day != shown) shown = s.day, std::printf("\n  1 januari jaar %d: level %2d  geld %6.0f  velden %2d  tiles %2d  mensen %d  beste wijn %2.0f", s.year(), s.level(), s.money, s.count(Kind::Field), (int)std::count_if(s.tiles.begin(), s.tiles.end(), [](const Tile& t) { return t.owned; }), (int)s.workers.size(), s.bestQuality);
+		if (s.dayOfYear() == 0 && s.day != shown) shown = s.day, std::printf("\n  1 januari jaar %d: level %2d  geld %6.0f  velden %2d  tiles %2d  mensen %d  beste wijn %2.0f", s.year(), s.level(), s.money, s.count(Kind::Field), (int)std::count_if(s.tiles.begin(), s.tiles.end(), [](const Tile& t) { return t.owned; }), (int)s.crew.people.size(), s.bestQuality);
 	}
 	std::printf("\n  level 10 na %.1f jaar\n", tenth ? (tenth - StartDay) / (float)YearDays : -1.f);
 	EXPECT(tenth && s.earned > 3000);

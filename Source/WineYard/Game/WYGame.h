@@ -12,7 +12,7 @@ class UMaterialInterface;
 struct FWYSelection
 {
 	int32 Tile = INDEX_NONE;           // index in Sim.tiles
-	int32 Worker = INDEX_NONE;         // index in Sim.workers
+	int32 Worker = INDEX_NONE;         // index in Sim.crew.people
 	bool operator==(const FWYSelection& O) const { return Tile == O.Tile && Worker == O.Worker; }
 };
 

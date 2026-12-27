@@ -166,16 +166,16 @@ static void staff()
 	EXPECT(!c.canTrain(1, Act::Prune) && c.speedOf(h, Act::Prune) > slow * 0.9f);
 
 	// A raise that is ignored makes unhappy, and in the end somebody leaves.
-	h.skill = 1.3f; h.wage = 12; h.daysHere = 15;
+	h.skill = 1.3f; h.wage = 70; h.daysHere = 59;
 	c.newDay(0, false);
-	EXPECT(c.events.size() == 1 && c.events[0].type == CrewEvent::AsksRaise && h.asks > 12);
-	for (int d = 0; d < 10; d++) c.newDay(0, false);
+	EXPECT(c.events.size() == 1 && c.events[0].type == CrewEvent::AsksRaise && h.asks > 70);
+	for (int d = 0; d < 40; d++) c.newDay(0, false);
 	const float sad = c.people[1].mood;
 	c.raise(1);
 	EXPECT(c.people[1].mood > sad && c.people[1].asks == 0);
-	c.people[1].wage = 2;
+	c.people[1].wage = 20;
 	c.events.clear();
-	for (int d = 0; d < 60; d++) c.newDay(0, true);
+	for (int d = 0; d < 180; d++) c.newDay(0, true);
 	EXPECT(c.people.size() == 1 && c.events.back().type == CrewEvent::Left);
 }
 
