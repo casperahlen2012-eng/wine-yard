@@ -52,11 +52,11 @@ def grass(name, mat, seed, swell):
     return rings(M, [lo, hi], ["HexSoil"])
 
 def field():
-    """Ploughed bed with six ridges along X at y = -6.5, -3.9 ... 6.5. Vines grow on the ridges."""
+    """Ploughed bed with six ridges along X at y = -6.5, -3.9 ... 6.5. Vines grow on the ridges, 0.25 high."""
     M = Mesh("SM_HexField"); rad = 9.75; half = rad * math.sqrt(3) / 2
     reach = lambda y: rad - abs(y) * T30                   # half length of the bed at y
     ys = np.linspace(-half, half, 79); r = np.random.default_rng(3)
-    prof = lambda y: 0.07 + 0.27 * (0.5 + 0.5 * math.cos((y - 1.3) * 2 * math.pi / 2.6)) ** 0.8
+    prof = lambda y: 0.07 + 0.21 * (0.5 + 0.5 * math.cos((y - 1.3) * 2 * math.pi / 2.6)) ** 0.8
     n = 45; P = []
     for y in ys:
         x = np.linspace(-1, 1, n) * reach(y); side = np.minimum((1 - np.abs(np.linspace(-1, 1, n))) * reach(y), half - abs(y))
@@ -153,11 +153,11 @@ def path_end():
         if all(math.hypot(x - p, y - w) > (s + t) * 0.95 for p, w, t in done): done.append((x, y, s)); pebble(M, x + R, y, s, r)
     return M
 
-def fence(gate):
-    """Low wooden fence just inside a side, open for 2.8 m in the middle, or closed."""
-    M, r = Mesh("SM_HexFenceOpen" if gate else "SM_HexFence"), np.random.default_rng(10)
+def fence():
+    """Low wooden fence just inside a side, open for 2.8 m in the middle."""
+    M, r = Mesh("SM_HexFence"), np.random.default_rng(10)
     x = A - 1.15; half = R / 2 - 1.15 * T30 - 0.05
-    spans = [(-half, -1.4), (1.4, half)] if gate else [(-half, half)]
+    spans = [(-half, -1.4), (1.4, half)]
     for a, b in spans:
         n = max(2, round((b - a) / 1.75)); ys = np.linspace(a, b, n + 1)
         for y in ys:
@@ -165,13 +165,12 @@ def fence(gate):
         for y0, y1 in zip(ys, ys[1:]):
             for z in (0.40, 0.74):
                 M.beam((x + 0.02, y0 - 0.12, z + r.normal(0, 0.025)), (x + 0.02, y1 + 0.12, z + r.normal(0, 0.025)), 0.13, 0.07, "ToyWood", 0.02)
-    if gate:
-        for s in (-1, 1): M.box((x, s * 1.4, 0.55), (0.22, 0.22, 1.3), "ToyWoodDark", None, 0.04); M.box((x, s * 1.4, 1.23), (0.30, 0.30, 0.08), "ToyWood", None, 0.03)
+    for s in (-1, 1): M.box((x, s * 1.4, 0.55), (0.22, 0.22, 1.3), "ToyWoodDark", None, 0.04); M.box((x, s * 1.4, 1.23), (0.30, 0.30, 0.08), "ToyWood", None, 0.03)
     return M
 
 def everything():
     yield grass("SM_HexGrass", "HexGrass", 1.0, 0.025); yield grass("SM_HexWild", "HexGrassWild", 2.0, 0.07)
-    yield field(); yield wall(); yield corner(); yield beach(False); yield beach(True); yield path(); yield path_end(); yield fence(False); yield fence(True)
+    yield field(); yield wall(); yield corner(); yield beach(False); yield beach(True); yield path(); yield path_end(); yield fence()
 
 if __name__ == "__main__":
     for m in everything(): m.export("Terrain")

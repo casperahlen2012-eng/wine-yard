@@ -1,77 +1,65 @@
-// Checks the hexagonal world.
+// Checks the look of the world: coast, bridges, scenery, paths and fences.
 #include "../Source/WineYard/Core/WineLand.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <set>
+#include <map>
 using namespace wy;
 #define EXPECT(c) do { if (!(c)) { std::printf("FAILED %s:%d  %s\n", __FILE__, __LINE__, #c); std::exit(1); } } while (0)
 
-int main(int argc, char**)
+static void check(uint32_t seed)
 {
-	for (float x = -170; x < 170; x += 1.7f) for (float y = -170; y < 170; y += 1.9f)
+	Sim sim(seed);
+	const ShoreMap shore(sim);
+	for (float x = -240; x < 240; x += 3.7f) for (float y = -240; y < 240; y += 3.1f)
 	{
-		// The tile under a point is the one with the nearest middle.
-		const Hex h = hexAt(x, y);
+		EXPECT((shore.distance(x, y) < 0) == isLand(sim, Sim::tileAt(x, y)));
+		EXPECT(std::fabs(shore.distance(x, y) - shore.distance(x + 0.1f, y)) < 0.11f || std::fabs(shore.distance(x, y)) > 25);
+	}
+	int land = 0, wet = 0, things = 0;
+	for (int i = 0; i < TileCount; i++)
+	{
+		const auto list = scenery(sim, i);
+		if (!isLand(sim, i)) { EXPECT(list.empty()); continue; }
+		land++;
+		for (int s = 0; s < 6; s++) wet += !isLand(sim, Sim::neighbour(i, s));
 		float cx, cy;
-		hexCentre(h, cx, cy);
-		const float d = std::hypot(x - cx, y - cy);
-		EXPECT(d <= HexRadius + 0.001f);
-		for (int s = 0; s < 6; s++) { hexCentre(hexNeighbour(h, s), cx, cy); EXPECT(std::hypot(x - cx, y - cy) >= d - 0.001f); }
-		EXPECT((shoreDistance(x, y) < 0.0001f) == isLand(h));
-	}
-	for (int s = 0; s < 6; s++)
-	{
-		float x, y;
-		hexCentre(hexNeighbour({0, 0}, s), x, y);
-		EXPECT(std::fabs(std::remainder(std::atan2(y, x) * 57.29578f - (30 + 60 * s), 360.f)) < 0.01f);
-		EXPECT(std::fabs(std::hypot(x, y) - 2 * HexApothem) < 0.001f);
-		EXPECT(hexNeighbour(hexNeighbour({3, -1}, s), (s + 3) % 6) == (Hex{3, -1}));
-	}
-	int land = 0;
-	for (int i = 0; i < HexCount; i++)
-	{
-		const Hex h = hexFromIndex(i);
-		if (hexIndex(h) < 0) continue;
-		EXPECT(hexIndex(h) == i);
-		land += isLand(h);
-	}
-	// The start tiles are land, and all land can be reached over land and bridges.
-	EXPECT(isLand({0, 0}));
-	for (int s = 0; s < 6; s++) EXPECT(isLand(hexNeighbour({0, 0}, s)));
-	std::set<int> seen{hexIndex({0, 0})};
-	std::vector<Hex> open{{0, 0}};
-	while (!open.empty())
-	{
-		const Hex h = open.back(); open.pop_back();
-		for (int i = 0; i < HexCount; i++)
+		Sim::centre(i, cx, cy);
+		for (const Scenery& c : list)
 		{
-			const Hex n = hexFromIndex(i);
-			if (hexIndex(n) == i && isLand(n) && hexLinked(h, n) && seen.insert(i).second) open.push_back(n);
+			EXPECT(Sim::tileAt(c.x, c.y) == i);
+			if (sim.tiles[i].owned) EXPECT(std::hypot(c.x - cx, c.y - cy) > 9.7f);      // room for the building
 		}
+		things += (int)list.size();
 	}
-	if (argc > 1) for (int r = -7; r <= 7; r++) { for (int k = 0; k < r + 7; k++) std::printf(" "); for (int q = -7; q <= 7; q++) std::printf("%c ", hexIndex({q, r}) < 0 ? ' ' : terrainAt({q, r}) == Terrain::Land ? (seen.count(hexIndex({q, r})) ? '#' : '?') : terrainAt({q, r}) == Terrain::River ? '~' : '.'); std::printf("\n"); }
-	EXPECT((int)seen.size() == land);
-	for (const Bridge& b : bridges()) EXPECT(terrainAt(b.over) == Terrain::River && isLand(b.from) && isLand(b.to));
+	std::map<std::string, int> n;
+	for (const Piece& p : coast(sim)) n[p.mesh]++;
+	EXPECT(n["SM_HexWall"] == wet && n["SM_HexBeach"] == wet);
+	// The four start tiles share five sides.
+	int shared = 0, fences = 0;
+	for (int i = 0; i < TileCount; i++) if (Sim::valid(i) && sim.tiles[i].owned) for (int s = 0; s < 6; s++)
+	{
+		const int o = Sim::neighbour(i, s);
+		const bool both = o >= 0 && sim.tiles[o].owned;
+		shared += both;
+		fences += sim.tiles[i].field();
+	}
+	for (const Piece& p : pathsAndFences(sim)) n[p.mesh]++;
+	EXPECT(n["SM_HexPath"] * 2 == shared && n["SM_HexFence"] == fences && n["SM_HexPathEnd"] > n["SM_HexPath"]);
 
-	int things = 0;
-	for (int i = 0; i < HexCount; i++) for (int k = 0; k < 4; k++)
+	const auto over = bridges(sim);
+	EXPECT(!over.empty());
+	for (const Bridge& b : over)
 	{
-		const Hex h = hexFromIndex(i);
-		if (hexIndex(h) < 0) continue;
-		float cx, cy;
-		hexCentre(h, cx, cy);
-		const auto list = scenery(h, (Dress)k);
-		if (!isLand(h) || k == 3) EXPECT(list.empty());
-		for (const Scenery& s : list)
-		{
-			EXPECT(hexAt(s.x, s.y) == h);
-			if (k == (int)Dress::Garden) EXPECT(std::hypot(s.x - cx, s.y - cy) > 6.9f);      // the building stands here
-		}
-		if (k == 0) things += (int)list.size();
+		EXPECT(!isLand(sim, b.over) && isLand(sim, b.from) && isLand(sim, b.to));
+		EXPECT(Sim::neighbour(b.over, b.side) == b.to && Sim::neighbour(b.over, (b.side + 3) % 6) == b.from);
 	}
-	int piers = 0;
-	for (const Scenery& s : waterside()) { piers += s.prop == Prop::Pier; if (s.prop != Prop::Bridge && s.prop != Prop::Pier) EXPECT(!isLand(hexAt(s.x, s.y))); }
-	EXPECT(piers > 2);
-	std::printf("land ok, %d land tiles, %d things in the wild, %d piers\n", land, things, piers);
+	for (const Scenery& s : waterside(sim)) if (s.prop != Prop::Bridge && s.prop != Prop::Pier) EXPECT(!isLand(sim, Sim::tileAt(s.x, s.y)));
+	std::printf("world %u: %d land tiles, %d things, %d bridges, %d sides on the water\n", seed, land, things, (int)over.size(), wet);
+}
+
+int main()
+{
+	for (uint32_t seed = 1; seed <= 8; seed++) check(seed);
+	std::printf("land ok\n");
 }
