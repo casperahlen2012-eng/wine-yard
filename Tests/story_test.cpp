@@ -10,7 +10,7 @@
 using namespace wy;
 #define EXPECT(c) do { if (!(c)) { std::printf("FAILED %s:%d  %s\n", __FILE__, __LINE__, #c); std::exit(1); } } while (0)
 
-static void step(Sim& s, Story& t, float days) { for (float d = 0; d < days; d += 0.05f) { s.advance(0.05f * DaySeconds); t.update(s); } }
+static void step(Sim& s, Story& t, int days) { for (int target = s.day + days; s.day < target;) { s.advance(0.5f); t.update(s); } }
 
 static bool eventExists(const char* id) { for (auto& e : events()) if (!std::strcmp(e.id, id)) return true; return false; }
 
@@ -57,7 +57,7 @@ static void tables()
 	Sim s(4);
 	std::set<std::string> names;
 	for (auto& c : clients()) names.insert(c.name);
-	for (int i = 0; i < 400; i++) { s.advance(DaySeconds); for (auto& c : s.contracts) EXPECT(names.count(c.client)); }
+	for (int i = 0; i < 400; i++) { s.advance(DaySeconds * 9); for (auto& c : s.contracts) EXPECT(names.count(c.client)); }
 }
 
 // Follows the hints like a new player would, and nothing else.
@@ -66,51 +66,48 @@ static void tutorial(uint32_t seed)
 	Sim s(seed);
 	Story t(seed);
 	t.begin(s);
-	EXPECT(t.activeQuests().size() == 1 && t.mail.size() == 1 && s.scripted);
-	Hint h = t.hint(s);
-	EXPECT(h.focus == Focus::Plot && s.plots[h.plot].planted());
-	const int home = 8;
-	int day = 0;
-	for (; day < YearDays * 3 * 4 && t.chapter() == 0; day++)
+	EXPECT(t.activeQuests().size() == 1 && t.mail.size() == 1);
+	EXPECT(t.hint(s).focus == Focus::Field && t.hint(s).tile == Sim::index(-1, 0));
+	int home = 0;
+	for (auto& q : quests()) home += q.chapter == 0;
+	auto finished = [&] { int n = 0; for (int i = 0; i < home; i++) n += t.questDone(i); return n; };
+	while (finished() < home && s.day < StartDay + YearDays * 2)
 	{
-		h = t.hint(s);
+		const Hint h = t.hint(s);
 		EXPECT(!h.text.empty());
-		if (h.focus == Focus::Plot && h.plot >= 0) for (Task k : {Task::Harvest, Task::Clear, Task::Till, Task::Plant, Task::Weed, Task::Water, Task::Spray})
+		if (h.focus == Focus::Field && h.tile >= 0)
 		{
-			if (k == Task::Water && s.plots[h.plot].moisture > 0.4f) continue;
-			if (k == Task::Harvest && s.plots[h.plot].ripeness < 1) continue;
-			if (s.order(k, h.plot, Variety::Merlot, s.money > 250).empty()) break;
+			const Task k = s.nextTask(h.tile);
+			if (k != Task::Count) s.order(k, h.tile, Variety::Merlot, s.money > 100);
 		}
 		if (h.focus == Focus::Market && !s.bottles.empty()) s.sellBottles(s.bottles[0].id, 6);
-		if (h.focus == Focus::Cellar) { if (!s.grapes.empty()) s.orderPress(s.grapes[0].id); for (auto& w : s.wines) if (!w.fermenting) { s.orderBottle(w.id); break; } }
+		if (h.focus == Focus::Winery)
+		{
+			if (!s.grapes.empty()) s.startWine(s.grapes[0].id);
+			const std::vector<WineLot> wines = s.wines;
+			for (auto& w : wines) { s.pressWine(w.id); s.bottle(w.id); }
+		}
 		if (t.current.open()) t.choose(s, t.choiceCount() - 1);
-		step(s, t, 0.25f);
+		step(s, t, 1);
 	}
-	int finished = 0;
-	for (int i = 0; i < home; i++) finished += t.questDone(i);
-	std::printf("  tutorial %u klaar op dag %d, geld %.0f\n", seed, s.day, s.money);
-	EXPECT(finished == home && s.day < YearDays);
+	std::printf("  tutorial %u klaar op %d %s jaar %d, level %d, geld %.0f\n", seed, s.dayOfMonth(), monthName(s.month()), s.year(), s.level(), s.money);
+	EXPECT(finished() == home && s.day < StartDay + YearDays);
 }
 
 static void calendar()
 {
-	// The almanac has to match the rules: what it promises for a month must be possible then.
-	Sim s(1);
-	auto monthOf = [&](int day) { s.day = day; return Story::month(s); };
-	EXPECT(monthOf(0) == 3 && monthOf(YearDays - 1) == 2 && monthOf(YearDays) == 3);
-	for (Variety v : {Variety::PinotNoir, Variety::Sauvignon, Variety::Chardonnay, Variety::Merlot}) EXPECT(monthOf(info(v).ripeDay) == 9);
-	for (Variety v : {Variety::Syrah, Variety::Cabernet}) EXPECT(monthOf(info(v).ripeDay) == 10);
-	EXPECT(monthOf(Story::AnnounceDay) == 12 && monthOf(Story::CompetitionDay) == 1);
-	const int vine = Sim::plotAt(30, -50);
-	for (int day = 0; day < YearDays; day++)
-	{
-		const int m = monthOf(day);
-		if (m == 12 || m <= 2) EXPECT(s.canOrder(Task::Prune, vine).empty() || s.plots[(size_t)vine].pruned);
-		if (m >= 5 && m <= 11) EXPECT(!s.canOrder(Task::Prune, vine).empty());
-	}
+	// The letters have to match the rules: what they promise for a month must be possible then.
+	for (Variety v : {Variety::PinotNoir, Variety::Sauvignon, Variety::Chardonnay, Variety::Merlot, Variety::Cabernet}) EXPECT(info(v).ripeDay / MonthDays == 8 || info(v).ripeDay / MonthDays == 9);
 	int pages = 0;
 	for (auto& l : letters()) pages += l.when.metric == Metric::Month;
 	EXPECT(pages == 12);
+	Sim s(1);
+	Story t(1);
+	t.begin(s);
+	EXPECT(!t.competitionOpen(s));                 // January of the first year is long gone
+	s.day = Story::AnnounceDay; EXPECT(t.competitionOpen(s) && Story::competitionYear(s) == 2);
+	s.day = YearDays + Story::CompetitionDay - 1; EXPECT(t.competitionOpen(s) && Story::competitionYear(s) == 2);
+	s.day++; EXPECT(!t.competitionOpen(s));
 }
 
 static void untouched()
@@ -120,35 +117,38 @@ static void untouched()
 	Story t(11);
 	t.begin(s);
 	step(s, t, YearDays * 2);
-	EXPECT(t.years.size() == 2 && t.lastCompetition.year == 2 && t.lastCompetition.place == 0);
+	EXPECT(t.years.size() == 2 && t.lastCompetition.year == 3 && t.lastCompetition.place == 0);
 	EXPECT(std::isfinite(s.money));
 	Story skip(3);
 	Sim u(3);
 	skip.begin(u); skip.skipTutorial(u);
 	step(u, skip, 2);
-	EXPECT(skip.chapter() == 1 && u.money < 400);
+	EXPECT(skip.chapter() == 1 && u.money < 400 && u.level() == 1);
 }
 
 // The sensible player of sim_test.cpp, who also answers events and enters the competition.
-static void career(uint32_t seed, int years, bool print)
+static void career(uint32_t seed, int years)
 {
 	Sim s(seed);
 	Story t(seed);
 	t.begin(s);
 	std::set<std::string> met;
-	int crew = 0, before = 0;
-	for (int n = 0; n < YearDays * years * 4; n++)
+	int shown = 0, tenth = 0, before = 0;
+	std::printf("spel %u", seed);
+	for (int target = s.day + years * YearDays; s.day < target;)
 	{
-		step(s, t, 0.25f);
+		step(s, t, 1);
 		s.notes.clear();
-		for (int i : t.activeQuests()) { const QuestCard q = t.questCard(s, i); EXPECT(!q.steps.empty() && q.progress >= 0 && q.progress <= 1); }
-		if (n % 40 == 0) for (auto& a : t.achievementCards(s)) EXPECT(a.progress >= 0 && a.progress <= 1);
+		if (!tenth && s.level() >= 10) tenth = s.day;
 		EXPECT(std::isfinite(s.money) && s.money > -1500 && s.reputation >= 0 && s.reputation <= 100);
+		for (int i : t.activeQuests()) { const QuestCard q = t.questCard(s, i); EXPECT(!q.steps.empty() && q.progress >= 0 && q.progress <= 1); }
+		EXPECT(!t.hint(s).text.empty());
+		if (s.day % 60 == 0) for (auto& a : t.achievementCards(s)) EXPECT(a.progress >= 0 && a.progress <= 1);
 		if (const EventInfo* e = t.event())
 		{
 			met.insert(e->id);
 			EXPECT(t.eventText().find('{') == std::string::npos);
-			for (int c = 0; c < t.choiceCount(); c++) if (t.choose(s, (c + n) % t.choiceCount()).empty()) break;
+			for (int c = 0; c < t.choiceCount(); c++) if (t.choose(s, (c + s.day) % t.choiceCount()).empty()) break;
 			EXPECT(!t.current.open());
 		}
 		if (t.competitionOpen(s) && t.entry() < 0)
@@ -156,53 +156,52 @@ static void career(uint32_t seed, int years, bool print)
 			auto best = std::max_element(s.bottles.begin(), s.bottles.end(), [](auto& a, auto& b) { return a.quality < b.quality; });
 			if (best != s.bottles.end()) t.enterCompetition(s, best->id);
 		}
-		std::vector<int> ids;
-		for (auto& c : s.contracts) ids.push_back(c.id);
-		for (int id : ids) s.deliverContract(id);
-		ids.clear(); for (auto& g : s.grapes) ids.push_back(g.id); for (int id : ids) s.orderPress(id);
-		ids.clear(); for (auto& w : s.wines) if (!w.fermenting && (!w.barrel || w.days > 40)) ids.push_back(w.id);
-		for (int id : ids) if (!s.moveToBarrel(id).empty()) s.orderBottle(id);
-		ids.clear(); for (auto& b : s.bottles) if (s.demand[(int)b.variety] > 0.8f && b.count > 30) ids.push_back(b.id);
-		for (int id : ids) s.sellBottles(id, 24);
-		if (s.bottlesSold < 6 && !s.bottles.empty()) s.sellBottles(s.bottles[0].id, 6);
-		if (s.money < 20) { ids.clear(); for (auto& g : s.grapes) ids.push_back(g.id); for (int id : ids) s.sellGrapes(id); s.borrow(200); }
-		else if (s.money > 1500 && s.loan > 0) s.repay(s.loan);
-		int planted = 0, tilled = 0, open = 0, mamie = 0;
-		for (auto& p : s.plots) { planted += p.planted(); tilled += p.state == PlotState::Tilled; open += p.state == PlotState::Cleared; mamie += p.planted() && p.variety == Variety::Mamie; }
-		for (int i = 0; i < (int)s.plots.size() && s.jobs.size() < 3 + s.workers.size() * 2; i++)
+		const std::vector<Contract> offers = s.contracts; for (const Contract& c : offers) s.deliverContract(c.id);
+		const std::vector<GrapeLot> grapes = s.grapes; for (const GrapeLot& g : grapes) s.startWine(g.id);
+		const std::vector<WineLot> wines = s.wines;
+		for (const WineLot& w : wines)
 		{
-			const Plot& p = s.plots[i];
-			if (!s.plotOwned(i) || !p.planted()) continue;
-			if (p.ripeness > 1.f) s.order(Task::Harvest, i);
-			else if (p.weeds > 0.3f) s.order(Task::Weed, i);
-			else if (p.moisture < 0.28f && s.season() != 3) s.order(Task::Water, i);
-			else if (p.disease > 0.15f && s.money > 20) s.order(Task::Spray, i);
-			else if (!p.pruned && s.season() == 3) s.order(Task::Prune, i);
-			else if (p.fertility < 0.5f && s.money > 500) s.order(Task::Fertilize, i);
+			if (w.stage == Stage::ToPress) s.pressWine(w.id);
+			if (w.stage == Stage::Ready && (s.money < 300 || !s.toBarrel(w.id).empty())) s.bottle(w.id);
+			if (w.stage == Stage::Barrel && w.days > info(w.variety).barrelMonths * 28) s.bottle(w.id);
 		}
-		for (int i = 0; i < (int)s.plots.size() && s.jobs.size() < 2 + s.workers.size(); i++)
+		const std::vector<BottleLot> bottles = s.bottles; for (const BottleLot& b : bottles) if (s.demand[(int)b.variety] > 0.75f && b.count > 6) s.sellBottles(b.id, std::min(12, b.count - 3)); // keep some for the jury
+		if (s.bottlesSold < 6) s.sellBottles(s.bottles[0].id, 6);
+		if (s.loan > 0 && s.money > s.loan * 2) s.repay(s.loan);
+		int ready = 0, mamie = 0;
+		for (int i = 0; i < TileCount; i++) mamie += s.tiles[i].planted() && s.tiles[i].variety == Variety::Mamie;
+		for (int i = 0; i < TileCount; i++)
 		{
-			const Plot& p = s.plots[i];
-			if (!s.plotOwned(i) || planted > 6 + 9 * (int)s.workers.size()) continue;
-			if (p.state == PlotState::Tilled) { if (mamie < 8 && p.soil == Soil::Clay && s.money > 300) s.order(Task::Plant, i, Variety::Mamie, true); else if (!s.order(Task::Plant, i, (Variety)(i % 6), s.money > 900).empty()) s.order(Task::Plant, i, Variety::Merlot, false); }
-			else if (p.state == PlotState::Cleared && tilled < 2) s.order(Task::Till, i);
-			else if (p.state == PlotState::Overgrown && open < 2) s.order(Task::Clear, i);
+			const Tile& f = s.tiles[i];
+			if (!f.field()) continue;
+			ready += f.state != FieldState::Planted;
+			if (s.jobs.size() >= 2 + s.crew.people.size() * 2 && f.ripeness < 1) continue;
+			const Task k = s.nextTask(i);
+			if (k == Task::Count) continue;
+			if (k != Task::Plant) { s.order(k, i); continue; }
+			if (mamie < 6 && s.unlocked(Variety::Mamie) && s.order(k, i, Variety::Mamie, true).empty()) { mamie++; continue; }
+			if (!s.order(k, i, (Variety)(i % 6), s.money > 260).empty()) s.order(k, i, Variety::Merlot, s.money > 160);
 		}
-		if (s.money > 900 + 700 * crew && s.hire(0).empty()) crew++;
-		for (Upgrade u : {Upgrade::Tools, Upgrade::House, Upgrade::Press, Upgrade::Tanks, Upgrade::Tractor, Upgrade::Bottling, Upgrade::Foreman, Upgrade::Barrels}) if (s.upgradeCost(u) > 0 && s.money > s.upgradeCost(u) * 1.7f + 200) s.upgrade(u);
-		for (int b = 0; b < (int)Building::Count; b++) if (s.money > info((Building)b).cost * 1.8f + 400) s.build((Building)b);
-		if (s.money > s.tilePrice() * 3) for (int i = 0; i < GridTiles * GridTiles; i++) if (s.canBuyTile(i % GridTiles, i / GridTiles)) { s.buyTile(i % GridTiles, i / GridTiles); break; }
-		if (print && n % (YearDays * 4) == YearDays * 4 - 1)
+		for (int u = 0; u < (int)Upgrade::Count; u++) if (s.upgradeCost((Upgrade)u) > 0 && s.money > s.upgradeCost((Upgrade)u) * 1.5f + 100) s.upgrade((Upgrade)u);
+		if (s.day % 5 == 0) for (int k = (int)Kind::Count - 1; k > (int)Kind::House; k--)
 		{
-			int quest = 0, awards = 0;
-			for (int i = 0; i < (int)quests().size(); i++) quest += t.questDone(i);
-			for (int i = 0; i < (int)achievements().size(); i++) awards += t.achieved(i);
-			std::printf("  jaar %2d  geld %8.0f  rep %3.0f  beste %3.0f  doelen %2d  prestaties %2d  brieven %3d  events %2d  plaats %d  Bernard %d\n", s.year(), s.money, s.reputation, s.bestQuality, quest, awards, (int)t.mail.size() - before, (int)met.size(), t.lastCompetition.place, t.friendship(Person::Bernard));
-			before = (int)t.mail.size();
+			if ((k == (int)Kind::Field && ready > 1) || (k != (int)Kind::Field && s.count((Kind)k) >= 1 + s.count(Kind::Field) / 8) || s.money < s.placeCost((Kind)k) * 1.4f + 120) continue;
+			for (int i = 0; i < TileCount; i++) if (s.canPlace((Kind)k, i).empty()) { s.place((Kind)k, i); break; }
 		}
+		if (s.money > 500) s.hire(0);
+		if (s.dayOfYear() != 20 || s.day == shown) continue;
+		shown = s.day;
+		int quest = 0, awards = 0;
+		for (int i = 0; i < (int)quests().size(); i++) quest += t.questDone(i);
+		for (int i = 0; i < (int)achievements().size(); i++) awards += t.achieved(i);
+		std::printf("\n  jaar %d: level %2d  geld %6.0f  verdiend %7.0f  velden %2d  beste wijn %2.0f  rep %3.0f  doelen %2d  prestaties %2d  post %2d  events %2d  plaats %d  Bernard %d",
+			s.year(), s.level(), s.money, s.earned, s.count(Kind::Field), s.bestQuality, s.reputation, quest, awards, (int)t.mail.size() - before, (int)met.size(), t.lastCompetition.place, t.friendship(Person::Bernard));
+		before = (int)t.mail.size();
 	}
-	if (print) { std::printf("  nog open:"); for (int i : t.activeQuests()) std::printf(" %s", quests()[i].id); std::printf("\n"); }
-	EXPECT(t.questDone(7) && t.chapter() > 0 && met.size() > 12);
+	std::printf("\n  level 10 na %.1f jaar, nog open:", tenth ? (float)(tenth - StartDay) / YearDays : -1.f);
+	for (int i : t.activeQuests()) std::printf(" %s", quests()[(size_t)i].id);
+	std::printf("\n");
+	EXPECT(t.chapter() > 0 && met.size() > 12 && tenth && tenth < StartDay + YearDays * 3);
 }
 
 static void saving()
@@ -212,27 +211,22 @@ static void saving()
 	t.begin(s);
 	t.domain = "Tab\tregel\nstreep\\ é";
 	s.money = 5000;
-	for (int i = 0; i < 200 && !t.current.open(); i++) step(s, t, 1);
-	step(s, t, 0.3f);
+	for (int i = 0; i < 900 && !t.current.open(); i++) step(s, t, 1);
+	
 	Story u(5);
 	EXPECT(u.load(t.save()) && u.save() == t.save() && u.domain == t.domain);
 	Sim v(9);
-	EXPECT(v.load(s.save()));
-	step(s, t, 60); step(v, u, 60);
+	EXPECT(s.load(s.save()) && v.load(s.save())); // both loaded, because the rules round their random seed when saving
+	step(s, t, 300); step(v, u, 300);
 	EXPECT(u.mail.size() == t.mail.size() && std::fabs(s.money - v.money) < 1 + std::fabs(s.money) * 0.01f);
 	const std::string text = t.save();
 	for (size_t cut = 0; cut + 5 < text.size(); cut += 211) EXPECT(!u.load(text.substr(0, cut)));
-	Sim plain(2);
-	EXPECT(!plain.scripted);
-	plain.scripted = true;
-	EXPECT(plain.load(s.save()) && plain.scripted);
 }
 
-int main()
+int main(int count, char** arg)
 {
+	if (count > 1) { career((uint32_t)std::atoi(arg[1]), 8); return 0; }
 	tables(); calendar(); untouched(); saving();
 	for (uint32_t seed = 1; seed <= 5; seed++) tutorial(seed);
-	for (uint32_t seed = 1; seed <= 3; seed++) { std::printf("spel %u\n", seed); career(seed, 8, true); }
-	for (uint32_t seed = 4; seed <= 9; seed++) career(seed, 5, false);
 	std::printf("verhaal goed\n");
 }

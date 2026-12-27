@@ -10,21 +10,21 @@ namespace wy
 {
 enum class Person : uint8_t { Mamie, Bernard, Fournier, Theo, Colette, Josiane, Delmas, Lucie, Village, Count };
 
-/// Everything a quest, letter, event or achievement can wait for. `param` is a Variety, Building, Upgrade or Person where noted.
+/// Everything a quest, letter, event or achievement can wait for. `param` is a Variety, Kind, Upgrade or Person where noted.
 enum class Metric : uint8_t
 {
-	Always, Day, Year, Season, Month /*1..12*/, Money, MoneyBelow, Earned, Reputation, NoLoan, LoanShare,
-	BottlesSold, BottlesInStock, Harvests, Pressed, Bottled, BestQuality, MamieQuality, ContractsDone, LoyalClients, ClientsServed, Visitors,
-	Workers, Tiles, Buildings, HasBuilding /*Building*/, Level /*Upgrade*/,
-	WeededPlots, OpenedPlots, Planted, NewVines, HealthyPlots, WinterPruned, UnprunedInWinter, Varieties, MamiePlots, FullyGrown,
+	Always, Day /*since the start*/, Year, Season, Month /*1..12*/, Money, MoneyBelow, Earned, Reputation, NoLoan, LoanShare,
+	BottlesSold, BottlesInStock, Harvests, Pressed, Bottled, WinesStarted, BestQuality, MamieQuality, ContractsDone, LoyalClients, ClientsServed, Visitors,
+	Workers, PlayerLevel, Tiles, Fields, Kinds, HasKind /*Kind*/, Level /*Upgrade*/,
+	WildFields, WeededPlots, OpenedPlots, Planted, NewVines, HealthyPlots, WinterPruned, UnprunedInWinter, Varieties, MamiePlots, FullyGrown,
 	DryPlots, SickPlots, WeedyPlots, RipePlots, PoorPlots,
 	GrapesWaiting, OldGrapes, WineReady, BarrelLitres, TankShare,
 	FrostTomorrow, HeatTomorrow, StormsSeen, FrostsSeen,
 	CompetitionDay, Entered, Medals, Gold, Wins, Friendship /*Person*/, EventsAnswered, DiaryPages, QuestsDone, Count
 };
 
-/// Where the tutorial points. The screen highlights the panel, or the plot in Hint::plot.
-enum class Focus : uint8_t { None, Plot, Market, Shop, Cellar, Orders, People, Land, House, Mail, Competition };
+/// Where the tutorial points. The screen highlights the panel, or the field in Hint::tile. Winery is inside the house.
+enum class Focus : uint8_t { None, Field, Market, Shop, Winery, Orders, People, Land, House, Mail, Competition };
 
 enum class MailKind : uint8_t { Letter, Diary, Tip, Post, Result };
 
@@ -46,7 +46,7 @@ struct ClientInfo { const char* name; const char* contact; const char* blurb; co
 struct RivalInfo { const char* estate; const char* wine; float score; float spread; float growth; };
 
 /// What an event does. Money amounts grow with the size of the estate.
-enum class Do : uint8_t { Nothing, Money, Reputation, Friendship /*Person*/, Weeds, Disease, Moisture, Fertility, Health, Crop, Demand /*Variety or -1*/, Bottles /*quality*/, Skill, ClearPlots, SpecialOrder };
+enum class Do : uint8_t { Nothing, Money, Reputation, Friendship /*Person*/, Weeds, Disease, Moisture, Fertility, Health, Crop, Demand /*Variety or -1*/, Bottles /*quality*/, Skill, ClearPlots, SpecialOrder, Xp };
 struct Effect { Do what = Do::Nothing; float amount = 0; int param = 0; };  // param is the number of fields for effects on fields, 0 for all
 struct Outcome { const char* text; Effect effects[3]; const char* next; int nextDays; };
 struct Choice { const char* label; float cost; int bottles; float chance; Outcome good, bad; };
@@ -69,7 +69,7 @@ const std::vector<RivalInfo>& rivals();
 
 struct Mail { int id = 0; MailKind kind{}; Person from{}; int day = 0; bool read = false; std::string title, text; };
 struct ActiveEvent { int event = -1; int daysLeft = 0; float scale = 1; std::string worker; bool open() const { return event >= 0; } };
-struct Hint { std::string text; Focus focus = Focus::None; int plot = -1; };
+struct Hint { std::string text; Focus focus = Focus::None; int tile = -1; };
 struct Standing { std::string estate, wine; float score = 0; bool own = false; };
 struct CompetitionResult { int year = 0; int place = 0; int medal = 0; float prize = 0; std::string jury; std::vector<Standing> ranking; };  // medal: 0 none, 1 bronze, 2 silver, 3 gold
 struct Step { std::string text; float progress = 0; bool done = false; };
@@ -101,8 +101,6 @@ public:
 	QuestCard questCard(const Sim& sim, int quest) const;
 	std::vector<AchievementCard> achievementCards(const Sim& sim) const;   // hidden ones stay a mystery until they are done
 	bool questDone(int quest) const { return done[(size_t)quest] != 0; }
-	static int month(const Sim& sim) { return (sim.dayOfYear() * 12 / YearDays + 2) % 12 + 1; }   // the year starts on 1 March
-	static const char* monthName(int month);
 	int chapter() const;                           // chapter of the main quest
 	float value(const Sim& sim, const Condition& c) const;
 	bool met(const Sim& sim, const Condition& c) const { return value(sim, c) >= c.target; }
@@ -119,7 +117,10 @@ public:
 	bool load(const std::string& text);
 
 	static constexpr int LoyalAt = 3;              // deliveries before a client becomes a regular
-	static constexpr int AnnounceDay = 36, CompetitionDay = 42;
+	static constexpr int AnnounceDay = 330, CompetitionDay = 14;   // entries from 1 December, the jury tastes on 15 January
+	static constexpr int EventXp = 8;              // for every event that the player answers
+	/** The January in which the open or next competition is judged, as a year number. */
+	static int competitionYear(const Sim& sim) { return (sim.day - CompetitionDay + YearDays - 1) / YearDays + 1; }
 
 	std::string domain = "Domaine Marguerite";     // the player can rename the estate
 	std::vector<Mail> mail;
@@ -132,7 +133,7 @@ public:
 private:
 	struct Census                                  // counted once per update, so that every condition is cheap
 	{
-		int weeded = 0, opened = 0, planted = 0, young = 0, healthy = 0, pruned = 0, unpruned = 0, varieties = 0, mamie = 0, grown = 0;
+		int fields = 0, wild = 0, weeded = 0, opened = 0, planted = 0, young = 0, healthy = 0, pruned = 0, unpruned = 0, varieties = 0, mamie = 0, grown = 0;
 		int dry = 0, sick = 0, weedy = 0, ripe = 0, poor = 0;
 	};
 	struct Due { std::string event; int day = 0; };
@@ -162,8 +163,8 @@ private:
 
 	uint32_t rng = 1;
 	int nextMail = 1, nextId = 1000000;            // ids of orders and bottles made here stay clear of the Sim's own
-	int today = 0, nextEventDay = 6;
-	int answered = 0, entered = 0, gold = 0, wins = 0, storms = 0, frosts = 0, entryLot = -1;
+	int today = 0, nextEventDay = 0;
+	int answered = 0, entered = 0, medals = 0, gold = 0, wins = 0, storms = 0, frosts = 0, entryLot = -1;
 	int contractsSeen = 0;
 	float mamieQuality = 0;
 	int mamieFrom = 2000000000;                    // only bottles made after the last letter count, so lots with a higher id

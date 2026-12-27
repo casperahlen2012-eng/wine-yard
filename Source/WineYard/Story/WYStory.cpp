@@ -66,24 +66,34 @@ void AWYStory::Tell()
 	// Copies, because a listener may answer at once and so cause more news.
 	const std::vector<wy::Mail> Mail = MoveTemp(Story->freshMail);
 	Story->freshMail.clear();
-	for (const wy::Mail& Letter : Mail) OnMail.Broadcast(Letter);
+	for (const wy::Mail& Letter : Mail)
+	{
+		OnMail.Broadcast(Letter);
+		ShowMail(Letter);
+	}
 
 	const std::vector<int> Achievements = MoveTemp(Story->freshAchievements);
 	Story->freshAchievements.clear();
-	for (const int Index : Achievements) OnAchievement.Broadcast(wy::achievements()[Index]);
+	for (const int Index : Achievements)
+	{
+		OnAchievement.Broadcast(wy::achievements()[Index]);
+		ShowAchievement(wy::achievements()[Index]);
+	}
 
 	if (!Story->event()) bEventTold = false;
 	else if (!bEventTold)
 	{
 		bEventTold = true;
 		OnEvent.Broadcast();
+		ShowEvent();
 	}
 
 	const wy::Sim& Sim = Game->GetSim();
-	if (CompetitionToldYear != Sim.year() && Story->competitionOpen(Sim) && Story->entry() < 0 && !Story->event() && CompetitionWines().Num() > 0)
+	if (CompetitionToldYear != wy::Story::competitionYear(Sim) && Story->competitionOpen(Sim) && Story->entry() < 0 && !Story->event() && CompetitionWines().Num() > 0)
 	{
-		CompetitionToldYear = Sim.year();
+		CompetitionToldYear = wy::Story::competitionYear(Sim);
 		OnCompetition.Broadcast();
+		ShowCompetition();
 	}
 }
 

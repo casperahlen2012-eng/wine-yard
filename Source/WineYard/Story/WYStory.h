@@ -46,6 +46,12 @@ private:
 	void Restart();
 	void Advanced();
 	void Tell();                           // sends out what is new
+	// On screen, in WYStoryScreens.cpp.
+	void ShowMail(const wy::Mail& Mail);
+	void ShowAchievement(const wy::AchievementInfo& Achievement);
+	void ShowEvent();
+	void ShowCompetition();
+
 	UWYGame* Game = nullptr;
 	TUniquePtr<wy::Story> Story;
 	FDelegateHandle AdvancedHandle;

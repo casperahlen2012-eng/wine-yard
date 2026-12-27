@@ -3,50 +3,26 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <utility>
 
 namespace wy
 {
+static constexpr float Root3 = 1.7320508f;
 static float clamp01(float v) { return std::fmin(std::fmax(v, 0.f), 1.f); }
 static float ramp(float v, float a, float b) { return clamp01((v - a) / (b - a)); }
 static std::string euro(float v) { char b[32]; std::snprintf(b, sizeof b, "€%d", (int)std::lround(v)); return b; }
 static std::string num(float v) { char b[32]; std::snprintf(b, sizeof b, "%d", (int)std::lround(v)); return b; }
-
-// Where work in the winery happens: at the door of the old barn.
-static constexpr float BarnDoorX = 31.f, BarnDoorY = -27.f;
-struct Rect { float x, y, hx, hy; };
-static const Rect House = {62, 0, 7, 13.5f}, Barn = {42, -29, 9, 6};
-
-static const Goal Goals[] = {
-	{"Lieve kleinkind", "Het huis is nu van jou. De tuin is verwilderd, maar achter het huis staan nog drie veldjes met mijn oude stokken. Wied er eerst één, dan zie je wat er nog leeft.", 60},
-	{"De flessen achter de trap", "Achter de keldertrap liggen nog een paar flessen van opa. Verkoop er minstens zes op de markt, dan heb je weer wat geld.", 40},
-	{"Nieuwe grond", "Ruim een overwoekerd veld en ploeg het. Zwaar werk met mijn oude spullen, dat weet ik nog.", 50},
-	{"Je eerste rij", "Koop zaden of stekken en plant je eigen wijngaard. Stekken zijn duurder, maar geven eerder druiven.", 80},
-	{"Goed verzorgen", "Een wijnstok wil water, een schone bodem en aandacht. Zorg dat drie veldjes gezond en beplant zijn.", 80},
-	{"De eerste oogst", "Als de druiven donker en zoet zijn, pluk je ze. Te vroeg is zuur, te laat is jam.", 120},
-	{"Mijn oude pers", "In de schuur staat de mandpers van opa. Pers je druiven en laat het sap gisten.", 100},
-	{"Je eigen fles", "Bottel je eerste wijn. Zet er gerust mijn naam op het etiket.", 150},
-	{"Een klant in het dorp", "Restaurants vragen vaak om wijn. Neem een bestelling aan en lever op tijd.", 200},
-	{"Hulp in de wijngaard", "Alleen red je het niet. Neem iemand in dienst.", 200},
-	{"Dak boven je hoofd", "Het lekt al jaren. Knap het wijnhuis op.", 400},
-	{"Het land van de buren", "De buurman wil verkopen. Breid het domein uit met een extra tile.", 500},
-	{"Een wijn om trots op te zijn", "Maak een wijn van minstens 85 punten.", 800},
-	{"Goud", "Win een medaille op de wijnwedstrijd in de winter.", 1500},
-	{"Grand domaine", "Maak van ons huis weer het mooiste domein van de streek.", 5000},
-};
-int Sim::goalCount() { return (int)(sizeof Goals / sizeof Goals[0]); }
-const Goal* Sim::goal() const { return goalIndex < goalCount() ? &Goals[goalIndex] : nullptr; }
 
 float Sim::random()
 {
 	rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
 	return (float)(rng & 0xFFFFFF) / 16777216.f;
 }
-
 void Sim::say(Tone t, const std::string& title, const std::string& text) { notes.push_back({t, title, text}); }
-void Sim::sayAt(Tone t, const std::string& title, const std::string& text, int plot)
+void Sim::sayAt(Tone t, const std::string& title, const std::string& text, int tile)
 {
 	Note n{t, title, text};
-	plotCentre(plot, n.x, n.y);
+	centre(tile, n.x, n.y);
 	n.located = true;
 	notes.push_back(n);
 }
@@ -56,313 +32,419 @@ Sim::Sim(uint32_t seed)
 	rng = seed ? seed * 2654435761u : 1u;
 	if (!rng) rng = 1;
 	for (int i = 0; i < 8; i++) random();
-	plots.resize(GridPlots * GridPlots);
-	tiles.assign(GridTiles * GridTiles, 0);
-	for (int tx = 2; tx < 4; tx++) for (int ty = 2; ty < 4; ty++) tiles[ty * GridTiles + tx] = 1;
-	buildings.assign((int)Building::Count, 0);
+	tiles.resize(TileCount);
 	upgrades.assign((int)Upgrade::Count, 0);
 	marketIndex.assign((int)Variety::Count, 1.f);
 	demand.assign((int)Variety::Count, 1.f);
-	for (int i = 0; i < (int)plots.size(); i++)
-	{
-		Plot& p = plots[i];
-		float x, y;
-		plotCentre(i, x, y);
-		float s = std::sin(x * 0.011f + 1.3f) + std::cos(y * 0.013f + x * 0.004f);
-		p.soil = s < -0.55f ? Soil::Gravel : s < 0.65f ? Soil::Clay : Soil::Limestone;
-		p.weeds = 1;
-		p.fertility = random(0.45f, 0.8f);
-		p.moisture = random(0.4f, 0.7f);
-		if (x > 0 && x < 100 && std::fabs(y) < 40) p.state = PlotState::Blocked;
-	}
-	// Grandmother's neglected old vines, left of the drive so they are in view at the start.
-	for (float y : {-50.f, -70.f, -90.f})
-	{
-		Plot& p = plots[plotAt(30, y)];
-		p.state = PlotState::Planted; p.variety = Variety::Mamie; p.soil = Soil::Clay;
-		p.maturity = 0.45f; p.age = 46; p.weeds = 0.85f; p.health = 0.55f; p.disease = 0.12f;
-	}
-	Worker me;
-	me.name = "Jij"; me.self = true; me.x = 34; me.y = 4;
-	workers.push_back(me);
-	addBottles(Variety::Mamie, -11, 18, 71, true);
-	for (int i = 0; i < 5; i++) forecast.push_back(weatherFor(i));
+	makeWorld();
+	tellCrew();
+	const Spot door = crew.home.front(8);
+	crew.people[0].x = door.x; crew.people[0].y = door.y;
+	addBottles(Variety::Mamie, -11, 12, 71, true);
+	for (int i = 0; i < 6; i++) forecast.push_back(weatherFor(day + i * WeatherDays));
 	forecast[0] = Weather::Sunny;
-	rollCandidates();
-	rollContracts();
-	say(Tone::Letter, Goals[0].title, Goals[0].text);
+	rollContract();
 }
 
-// ---------------------------------------------------------------- land
+// ---------------------------------------------------------------- the honeycomb
 
-int Sim::plotAt(float x, float y)
+bool Sim::valid(int i)
 {
-	int px = (int)std::floor((x + WorldHalf) / PlotSize), py = (int)std::floor((y + WorldHalf) / PlotSize);
-	return px < 0 || py < 0 || px >= GridPlots || py >= GridPlots ? -1 : py * GridPlots + px;
+	if (i < 0 || i >= TileCount) return false;
+	const int q = qOf(i), r = rOf(i);
+	return std::abs(q) <= WorldRadius && std::abs(r) <= WorldRadius && std::abs(q + r) <= WorldRadius;
 }
-void Sim::plotCentre(int plot, float& x, float& y)
+void Sim::centre(int i, float& x, float& y)
 {
-	x = (plot % GridPlots + 0.5f) * PlotSize - WorldHalf;
-	y = (plot / GridPlots + 0.5f) * PlotSize - WorldHalf;
+	x = HexRadius * 1.5f * (float)qOf(i);
+	y = HexRadius * Root3 * ((float)rOf(i) + (float)qOf(i) * 0.5f);
 }
-bool Sim::owned(int tx, int ty) const { return tx >= 0 && ty >= 0 && tx < GridTiles && ty < GridTiles && tiles[ty * GridTiles + tx]; }
-bool Sim::plotOwned(int plot) const { return plot >= 0 && owned(plot % GridPlots / PlotsPerTile, plot / GridPlots / PlotsPerTile); }
-bool Sim::canBuyTile(int tx, int ty) const
+void Sim::corner(int i, int n, float& x, float& y)
 {
-	if (tx < 0 || ty < 0 || tx >= GridTiles || ty >= GridTiles || owned(tx, ty)) return false;
-	return owned(tx - 1, ty) || owned(tx + 1, ty) || owned(tx, ty - 1) || owned(tx, ty + 1);
+	centre(i, x, y);
+	const float a = (float)(n % 6) * 1.0471976f;
+	x += HexRadius * std::cos(a); y += HexRadius * std::sin(a);
 }
-int Sim::ownedTiles() const { return (int)std::count(tiles.begin(), tiles.end(), 1); }
-float Sim::tilePrice() const { return std::round(1400.f * std::pow(1.17f, (float)(ownedTiles() - 4)) / 50.f) * 50.f; }
+int Sim::neighbour(int i, int side)
+{
+	static const int step[6][2] = {{1, 0}, {0, 1}, {-1, 1}, {-1, 0}, {0, -1}, {1, -1}};
+	const int q = qOf(i) + step[side][0], r = rOf(i) + step[side][1];
+	if (std::abs(q) > WorldRadius || std::abs(r) > WorldRadius || std::abs(q + r) > WorldRadius) return -1;
+	return index(q, r);
+}
+int Sim::tileAt(float x, float y)
+{
+	const float q = x / (HexRadius * 1.5f), r = y / (HexRadius * Root3) - q * 0.5f, s = -q - r;
+	float a = std::round(q), b = std::round(r), c = std::round(s);
+	const float da = std::fabs(a - q), db = std::fabs(b - r), dc = std::fabs(c - s);
+	if (da > db && da > dc) a = -b - c; else if (db > dc) b = -a - c;
+	if (std::fabs(a) > WorldRadius || std::fabs(b) > WorldRadius || std::fabs(a + b) > WorldRadius) return -1;
+	return index((int)a, (int)b);
+}
+float Sim::rowHalfLength(int row) { return FieldRadius - std::fabs(rowY(row)) / Root3; }
+int Sim::vinesInRow(int row) { return (int)(rowHalfLength(row) * 2.f / VineGap); }
+int Sim::vinesPerField() { int n = 0; for (int r = 0; r < RowsPerField; r++) n += vinesInRow(r); return n; }
 
-std::string Sim::buyTile(int tx, int ty)
+void Sim::makeWorld()
 {
-	if (owned(tx, ty)) return "Deze tile is al van jou.";
-	if (!canBuyTile(tx, ty)) return "Je kunt alleen grond kopen die aan je domein grenst.";
-	float cost = tilePrice();
-	if (money < cost) return "Je hebt " + euro(cost) + " nodig.";
-	money -= cost;
-	tiles[ty * GridTiles + tx] = 1;
-	plotRevision++;
-	say(Tone::Good, "Grond gekocht", "Je domein telt nu " + num((float)ownedTiles()) + " tiles.");
+	const float wave = random(0, 6.28f), bend = random(0, 6.28f);
+	const int side = random() < 0.5f ? 1 : -1;
+	for (int i = 0; i < TileCount; i++)
+	{
+		if (!valid(i)) continue;
+		Tile& t = tiles[i];
+		float x, y;
+		centre(i, x, y);
+		const float s = std::sin(x * 0.045f + wave) + std::cos(y * 0.05f + x * 0.015f);
+		t.soil = s < -0.55f ? Soil::Gravel : s < 0.6f ? Soil::Clay : Soil::Limestone;
+		t.fertility = random(0.5f, 0.8f);
+		t.weeds = 1;
+		// A river winds past the estate, a lake lies beyond it, and a few rocks break up the land.
+		const float river = (float)side * (55.f + 16.f * std::sin(x * 0.035f + bend) + 0.12f * x);
+		const float d = std::hypot(x, y);
+		if (std::fabs(y - river) < 10.f || d > 150.f + 25.f * std::sin(std::atan2(y, x) * 3.f + bend)) t.ground = Ground::Water;
+		else if (d > 45.f && random() < 0.06f) t.ground = Ground::Rock;
+	}
+	// The start: the house, grandmother's old vines, and two overgrown fields.
+	auto own = [&](int q, int r, Kind k) -> Tile& { Tile& t = tiles[index(q, r)]; t.ground = Ground::Land; t.owned = true; t.kind = k; return t; };
+	own(0, 0, Kind::House);
+	Tile& old = own(-1, 0, Kind::Field);
+	old.state = FieldState::Planted; old.variety = Variety::Mamie; old.soil = Soil::Clay;
+	old.maturity = 0.8f; old.age = 46; old.weeds = 0.8f; old.health = 0.6f; old.disease = 0.1f;
+	own(-1, 1, Kind::Field).soil = Soil::Clay;
+	own(0, -1, Kind::Field);
+}
+bool Sim::besideEstate(int i) const
+{
+	for (int s = 0; s < 6; s++) { const int n = neighbour(i, s); if (n >= 0 && tiles[n].owned) return true; }
+	return false;
+}
+int Sim::count(Kind k) const { int n = 0; for (const Tile& t : tiles) n += t.owned && t.kind == k; return n; }
+int Sim::near(int i, Kind k) const
+{
+	int c = 0;
+	for (int s = 0; s < 6; s++) { const int n = neighbour(i, s); c += n >= 0 && tiles[n].owned && tiles[n].kind == k; }
+	return c;
+}
+float Sim::placeCost(Kind k) const
+{
+	const int n = std::max(0, count(k) - (k == Kind::Field ? 3 : 0));
+	return std::round(info(k).cost * std::pow(k == Kind::Field ? 1.13f : 1.4f, (float)n) / 10.f) * 10.f;
+}
+std::string Sim::canPlace(Kind k, int i) const
+{
+	if (k == Kind::None || k == Kind::House || k >= Kind::Count) return "Dit kun je niet plaatsen.";
+	if (!unlocked(k)) return "Dit komt vrij op level " + num((float)info(k).level) + ".";
+	if (info(k).limit && count(k) >= info(k).limit) return "Hiervan heb je er al een.";
+	if (!valid(i)) return "Hier houdt de wereld op.";
+	if (tiles[i].owned) return "Hier staat al iets.";
+	if (tiles[i].ground == Ground::Water) return "Hier is water.";
+	if (tiles[i].ground == Ground::Rock) return "Deze rots krijg je niet weg.";
+	if (!besideEstate(i)) return "Leg een nieuwe tile naast een tile die al van jou is.";
+	return money < placeCost(k) ? "Je hebt " + euro(placeCost(k)) + " nodig." : "";
+}
+std::string Sim::place(Kind k, int i, int turn)
+{
+	const std::string why = canPlace(k, i);
+	if (!why.empty()) return why;
+	money -= placeCost(k);
+	tiles[i].owned = true;
+	tiles[i].kind = k;
+	tiles[i].turn = (turn % 6 + 6) % 6;
+	revision++;
+	tellCrew();
+	addXp(10.f + info(k).cost * 0.03f);
+	if (k != Kind::Field) sayAt(Tone::Good, info(k).name, info(k).blurb, i);
+	return "";
+}
+std::string Sim::move(int from, int to, int turn)
+{
+	if (!valid(from) || !valid(to) || !tiles[from].owned) return "Kies eerst een tile die van jou is.";
+	if (tiles[from].kind == Kind::House) return "Het huis van oma blijft staan.";
+	if (tiles[from].planted()) return "Wijnstokken kun je niet verhuizen.";
+	if (jobForTile(from)) return "Hier wordt nog gewerkt.";
+	if (tiles[to].owned || tiles[to].ground != Ground::Land) return "Daar is geen plaats.";
+	tiles[from].owned = false;
+	bool joined = besideEstate(to);
+	// The rest of the estate has to stay in one piece.
+	std::vector<uint8_t> seen(TileCount, 0);
+	std::vector<int> open{index(0, 0)};
+	seen[open[0]] = 1;
+	for (size_t h = 0; h < open.size(); h++)
+		for (int s = 0; s < 6; s++) { const int n = neighbour(open[h], s); if (n >= 0 && !seen[n] && (tiles[n].owned || n == to)) { seen[n] = 1; open.push_back(n); } }
+	for (int i = 0; i < TileCount; i++) if (tiles[i].owned && !seen[i]) joined = false;
+	if (!joined) { tiles[from].owned = true; return "Dan valt je domein uit elkaar."; }
+	std::swap(tiles[to].kind, tiles[from].kind);
+	tiles[to].owned = true;
+	tiles[to].turn = (turn % 6 + 6) % 6;
+	tiles[to].state = tiles[from].state;
+	tiles[from].state = FieldState::Overgrown;
+	revision++;
+	tellCrew();
 	return "";
 }
 
-// ---------------------------------------------------------------- seasons
+// ---------------------------------------------------------------- levels
 
-float Sim::leafAmount() const
+float Sim::xpForLevel(int l) { return std::round(38.f * std::pow((float)l, 1.2f) / 5.f) * 5.f; }
+void Sim::addXp(float amount)
 {
-	float t = yearTime();
-	return std::fmin(ramp(t, 1.5f, 11.f), 1.f - ramp(t, 33.f, 37.5f));
+	xp += amount;
+	while (playerLevel < MaxLevel && xp >= xpForLevel(playerLevel))
+	{
+		xp -= xpForLevel(playerLevel);
+		playerLevel++;
+		std::string list;
+		for (const std::string& u : unlocksAt(playerLevel)) list += (list.empty() ? "" : ", ") + u;
+		say(Tone::Good, "Level " + num((float)playerLevel), list.empty() ? "Je domein groeit." : "Nieuw: " + list + ".");
+	}
 }
-float Sim::autumnAmount() const { return ramp(yearTime(), 27.f, 34.f); }
-
-Weather Sim::weatherFor(int d)
+void Sim::reward(float euros, float x, float rep)
 {
-	int s = d % YearDays / SeasonDays, in = d % YearDays;
-	float r = random();
-	if (s == 0) return in >= 2 && in <= 8 && r < 0.11f ? Weather::Frost : r < 0.45f ? Weather::Sunny : r < 0.72f ? Weather::Cloudy : Weather::Rain;
-	if (s == 1) return r < 0.12f ? Weather::Heat : r < 0.17f ? Weather::Storm : r < 0.68f ? Weather::Sunny : r < 0.84f ? Weather::Cloudy : Weather::Rain;
-	if (s == 2) return r < 0.03f ? Weather::Storm : r < 0.45f ? Weather::Sunny : r < 0.72f ? Weather::Cloudy : Weather::Rain;
-	return r < 0.3f ? Weather::Snow : r < 0.55f ? Weather::Sunny : r < 0.85f ? Weather::Cloudy : Weather::Rain;
+	earn(euros);
+	reputation = std::fmin(100.f, std::fmax(0.f, reputation + rep));
+	addXp(x);
+}
+std::vector<std::string> Sim::unlocksAt(int l) const
+{
+	std::vector<std::string> out;
+	for (int k = (int)Kind::Field; k < (int)Kind::Count; k++) if (info((Kind)k).level == l) out.push_back(info((Kind)k).name);
+	for (int v = 0; v < (int)Variety::Count; v++) if (info((Variety)v).level == l) out.push_back(info((Variety)v).name);
+	for (int u = 0; u < (int)Upgrade::Count; u++)
+		for (int n = 0; n < info((Upgrade)u).maxLevel; n++) if (info((Upgrade)u).unlock[n] == l) out.push_back(info((Upgrade)u).levels[n + 1]);
+	return out;
 }
 
-void Sim::rollWeather()
+// ---------------------------------------------------------------- the wine year
+
+float Sim::leafAmount() const { const float t = yearTime(); return std::fmin(ramp(t, 88.f, 165.f), 1.f - ramp(t, 300.f, 328.f)); }
+float Sim::autumnAmount() const { return ramp(yearTime(), 262.f, 305.f); }
+bool Sim::inSeason(Task t) const
+{
+	const int d = dayOfYear();
+	switch (t)
+	{
+	case Task::Plant: return (d >= 60 && d < 150) || (d >= 300 && d < 330);
+	case Task::Prune: return d >= 330 || d < 75;
+	default: return true;
+	}
+}
+Weather Sim::weatherFor(int dayNumber)
+{
+	const int m = dayNumber % YearDays / MonthDays;
+	const float r = random();
+	if (m == 11 || m < 2) return r < 0.32f ? Weather::Snow : r < 0.58f ? Weather::Sunny : r < 0.86f ? Weather::Cloudy : Weather::Rain;
+	if (m == 3) return r < 0.20f ? Weather::Frost : r < 0.55f ? Weather::Sunny : r < 0.78f ? Weather::Cloudy : Weather::Rain;
+	if (m >= 5 && m <= 7) return r < 0.13f ? Weather::Heat : r < 0.19f ? Weather::Storm : r < 0.70f ? Weather::Sunny : r < 0.84f ? Weather::Cloudy : Weather::Rain;
+	if (m == 8) return r < 0.58f ? Weather::Sunny : r < 0.82f ? Weather::Cloudy : Weather::Rain;
+	return r < 0.42f ? Weather::Sunny : r < 0.70f ? Weather::Cloudy : Weather::Rain;
+}
+void Sim::changeWeather()
 {
 	forecast.erase(forecast.begin());
-	forecast.push_back(weatherFor(day + 4));
-	static const float base[] = {14, 25, 15, 4};
-	temperature = base[season()] + random(-3, 3);
-	switch (forecast[0])
+	forecast.push_back(weatherFor(day + 5 * WeatherDays));
+	static const float base[] = {4, 6, 11, 14, 18, 23, 26, 26, 21, 15, 9, 5};
+	temperature = base[month()] + random(-3, 3);
+	const Weather w = forecast[0];
+	if (w == Weather::Heat) temperature = random(35, 39);
+	if (w == Weather::Frost) temperature = random(-4, -1);
+	if (w == Weather::Snow) temperature = random(-5, 0);
+	if (w == Weather::Rain || w == Weather::Storm) temperature -= 3;
+	if (w == Weather::Heat) say(Tone::Info, "Hittegolf", "De grond droogt snel uit. Geef op tijd water.");
+	if (w == Weather::Frost || w == Weather::Storm)
 	{
-	case Weather::Heat: temperature = random(35, 39); break;
-	case Weather::Frost: temperature = random(-4, -1); break;
-	case Weather::Snow: temperature = random(-5, 0); break;
-	case Weather::Rain: case Weather::Storm: temperature -= 4; break;
-	default: break;
+		const bool frost = w == Weather::Frost;
+		for (int i = 0; i < TileCount; i++)
+		{
+			Tile& t = tiles[i];
+			if (!t.planted() || t.harvested || (frost ? dayOfYear() < 90 : dayOfYear() < 170)) continue;
+			float harm = random(0.12f, 0.34f) * (frost && t.variety == Variety::PinotNoir ? 1.3f : 1.f);
+			if (near(i, Kind::Orchard)) harm *= 0.5f;
+			if (frost && near(i, Kind::WindMachine)) harm *= 0.1f;
+			t.crop *= 1.f - harm;
+		}
+		say(Tone::Bad, frost ? "Nachtvorst" : "Hagelstorm", frost ? "Een deel van de jonge knoppen is bevroren." : "De hagel heeft druiven van de stokken geslagen.");
 	}
 }
 
-float Sim::expectedQuality(const Plot& p) const
+float Sim::expectedQuality(const Tile& t) const
 {
-	const VarietyInfo& v = info(p.variety);
-	float q = 44;
-	q += p.soil == v.soil ? 11.f : 2.f;
-	q += 14.f * p.health;
-	q += p.pruned ? 7.f : 0.f;
-	q += std::fmin(p.age * 0.9f, 10.f);
-	q += 6.f * p.fertility;
-	q -= 12.f * p.weeds + 20.f * p.disease;
-	float r = p.ripeness;
-	q += r < 1 ? -45.f * (1.f - r) : r < 1.18f ? 8.f : 8.f - 60.f * (r - 1.18f);
+	float q = 40;
+	q += t.soil == info(t.variety).soil ? 11.f : 2.f;
+	q += 14.f * t.health + 6.f * t.fertility;
+	q += t.pruned ? 7.f : 0.f;
+	q += std::fmin(t.age * 0.9f, 9.f);
+	q -= 12.f * t.weeds + 20.f * t.disease;
+	const float r = t.ripeness;
+	q += r < 1 ? -90.f * (1.f - r) : r < 1.15f ? 8.f : 8.f - 90.f * (r - 1.15f);
 	return std::fmin(std::fmax(q, 5.f), 100.f);
 }
-float Sim::expectedKg(const Plot& p) const
+float Sim::expectedKg(int i) const
 {
-	float k = VinesPerPlot * info(p.variety).yieldKg * p.maturity * p.crop * (0.45f + 0.55f * p.health) * (0.75f + 0.35f * p.fertility) * (1.f - 0.35f * p.weeds);
-	return k * (has(Building::Bees) ? 1.08f : 1.f);
+	const Tile& t = tiles[i];
+	const float k = (float)vinesPerField() * info(t.variety).yieldKg * t.maturity * t.crop * (0.45f + 0.55f * t.health) * (0.75f + 0.35f * t.fertility) * (1.f - 0.35f * t.weeds);
+	return k * (1.f + 0.12f * (float)std::min(near(i, Kind::Bees), 2));
 }
 
-void Sim::growPlot(int i, Weather w)
+void Sim::growField(int i, Weather w)
 {
-	Plot& p = plots[i];
-	const int d = dayOfYear(), s = season();
-	const bool wet = w == Weather::Rain || w == Weather::Storm || w == Weather::Snow;
-	const float dry = s == 1 ? 0.085f : s == 3 ? 0.01f : 0.045f;
-	p.moisture = clamp01(p.moisture + (wet ? 0.32f : w == Weather::Heat ? -0.17f : -dry * (p.soil == Soil::Gravel ? 1.3f : 1.f)));
-	if (p.drip) p.moisture = std::fmax(p.moisture, 0.62f);
-	if (s != 3) p.weeds = clamp01(p.weeds + (p.state == PlotState::Planted ? 0.022f : 0.05f) * (s == 0 ? 1.4f : 1.f));
-	if (p.state == PlotState::Tilled && p.weeds > 0.75f) { p.state = PlotState::Cleared; plotRevision++; }
-	if (!p.planted()) return;
+	Tile& t = tiles[i];
+	const int d = dayOfYear();
+	const bool wet = w == Weather::Rain || w == Weather::Storm || w == Weather::Snow, cold = d >= 330 || d < 60;
+	const float dry = d >= 150 && d < 255 ? 0.016f : cold ? 0.001f : 0.007f;
+	t.moisture = clamp01(t.moisture + (wet ? 0.07f : w == Weather::Heat ? -0.035f : -dry * (t.soil == Soil::Gravel ? 1.3f : 1.f)));
+	if (near(i, Kind::WaterTower)) t.moisture = std::fmax(t.moisture, 0.6f);
+	if (!cold) t.weeds = clamp01(t.weeds + (d < 180 ? 0.0060f : 0.0035f));
+	if (near(i, Kind::Sheep) && t.state == FieldState::Planted) t.weeds = std::fmin(t.weeds, 0.12f);
+	if (t.state == FieldState::Tilled && t.weeds > 0.8f) t.state = FieldState::Cleared;
+	if (!t.planted()) return;
 
-	const VarietyInfo& v = info(p.variety);
-	p.age += 1.f / YearDays;
-	if (s != 3) p.maturity = std::fmin(1.f, p.maturity + (p.health > 0.5f ? 1.f : 0.4f) * (has(Building::Nursery) ? 0.020f : 0.015f));
-	p.fertility = clamp01(p.fertility - (s == 3 ? 0.f : 0.006f));
-
-	const bool grows = d >= 2 && d < 36;
+	const VarietyInfo& v = info(t.variety);
+	t.age += 1.f / YearDays;
+	const bool grows = d >= 90 && d < 300;
 	if (grows)
 	{
-		float damp = wet ? 0.028f : p.moisture > 0.85f ? 0.012f : -0.004f;
+		t.maturity = std::fmin(1.f, t.maturity + (t.health > 0.5f ? 1.f : 0.4f) * (has(Kind::Nursery) ? 0.0036f : 0.0027f));
+		t.fertility = clamp01(t.fertility - 0.0010f);
+		const float damp = wet ? 0.009f : t.moisture > 0.85f ? 0.002f : -0.0012f;
 		float spread = 0;
-		const int x = i % GridPlots, y = i / GridPlots;
-		for (int n : {x > 0 ? i - 1 : -1, x + 1 < GridPlots ? i + 1 : -1, y > 0 ? i - GridPlots : -1, y + 1 < GridPlots ? i + GridPlots : -1})
-			if (n >= 0 && plots[n].planted()) spread += 0.012f * plots[n].disease;
-		p.disease = clamp01(p.disease + (damp > 0 ? damp * (1.2f - v.resist) : damp) + spread * (1.f - v.resist));
+		for (int s = 0; s < 6; s++) { const int n = neighbour(i, s); if (n >= 0 && tiles[n].planted()) spread += 0.002f * tiles[n].disease; }
+		t.disease = clamp01(t.disease + (damp > 0 ? damp * (1.2f - v.resist) : damp) + spread * (1.f - v.resist));
 	}
-	else if (s == 3) p.disease *= 0.9f;
+	else t.disease *= 0.985f;
+	const float stress = t.moisture < 0.2f && grows ? (t.variety == Variety::Syrah ? 0.004f : 0.009f) : 0.f;
+	const float target = 1.f - 0.5f * t.disease - 0.35f * t.weeds;
+	t.health = clamp01(t.health + (target - t.health) * 0.018f - stress);
 
-	float stress = p.moisture < 0.2f && grows ? (p.variety == Variety::Syrah ? 0.03f : 0.06f) : 0.f;
-	float target = 1.f - 0.5f * p.disease - 0.35f * p.weeds;
-	p.health = clamp01(p.health + (target - p.health) * 0.09f - stress);
-
-	const float guard = has(Building::FrostGuard) ? 0.25f : 1.f;
-	if (w == Weather::Frost && d >= 2) p.crop *= 1.f - guard * random(0.12f, 0.35f) * (p.variety == Variety::PinotNoir ? 1.3f : 1.f);
-	if (w == Weather::Storm && d >= 10 && !p.harvested) p.crop *= 1.f - guard * random(0.1f, 0.3f);
-
-	if (d >= 14 && d < 38 && !p.harvested)
+	// Rain on the flowers in June means fewer grapes.
+	if (d >= 150 && d < 170 && wet) t.crop *= 0.994f;
+	if (d >= 180 && d < 305 && !t.harvested)
 	{
-		float heat = w == Weather::Heat ? 1.35f : w == Weather::Sunny ? 1.12f : wet ? 0.72f : 0.95f;
-		p.ripeness += heat / (float)(v.ripeDay - 14);
-		if (p.ripeness >= 1 && p.ripeness - heat / (float)(v.ripeDay - 14) < 1)
-			sayAt(Tone::Good, "Rijpe druiven", std::string(v.name) + " is klaar om te plukken.", i);
+		const float step = (w == Weather::Heat ? 1.12f : w == Weather::Sunny ? 1.04f : wet ? 0.93f : 0.98f) / (float)(v.ripeDay - 180), before = t.ripeness;
+		t.ripeness += step;
+		if (before < 1 && t.ripeness >= 1 && t.maturity > 0.12f) sayAt(Tone::Good, "Rijpe druiven", std::string(v.name) + " is precies rijp. Pluk binnen twee weken voor de beste wijn.", i);
 	}
-	if (d == 38)
+	if (d == 305)
 	{
-		if (!p.harvested && p.maturity > 0.3f && p.ripeness > 0.5f) sayAt(Tone::Bad, "Oogst verloren", std::string("De ") + v.name + " is aan de stok verrot.", i);
-		p.harvested = true;
-		p.ripeness = 0;
-		p.pruned = false;
+		if (!t.harvested && t.maturity > 0.3f) sayAt(Tone::Bad, "Oogst verloren", std::string("De ") + v.name + " is aan de stok verrot.", i);
+		t.harvested = true; t.ripeness = 0; t.pruned = false;
 	}
-	if (d == 0) { p.harvested = false; p.ripeness = 0; p.crop = 1; }
+	if (d == 80) { t.harvested = false; t.ripeness = 0; t.crop = 1; }
 }
 
 void Sim::newDay()
 {
-	cash30[dayOfYear()] = money;
 	day++;
-	rollWeather();
-	const Weather w = forecast[0];
-	for (int i = 0; i < (int)plots.size(); i++)
-		if (plotOwned(i) && plots[i].state != PlotState::Blocked) growPlot(i, w);
-	plotRevision++;
+	if (day % WeatherDays == 0) changeWeather();
+	for (int i = 0; i < TileCount; i++) if (tiles[i].field()) growField(i, forecast[0]);
+	if (day % 2 == 0) revision++;
 
-	if (w == Weather::Frost) say(Tone::Bad, "Nachtvorst", has(Building::FrostGuard) ? "De vorstkaarsen hebben het ergste voorkomen." : "Een deel van de jonge knoppen is bevroren.");
-	if (w == Weather::Storm) say(Tone::Bad, "Hagelstorm", has(Building::FrostGuard) ? "De netten vingen de meeste hagel op." : "De hagel heeft schade gedaan aan je wijnstokken.");
-	if (w == Weather::Heat) say(Tone::Info, "Hittegolf", "De grond droogt snel uit. Geef op tijd water.");
-
-	if (has(Building::Sheep))
-		for (int n = 0, tries = 0; n < 4 && tries < 200; tries++)
-		{
-			int i = pick((int)plots.size());
-			if (plotOwned(i) && plots[i].planted() && plots[i].weeds > 0.15f) { plots[i].weeds *= 0.35f; plots[i].fertility = clamp01(plots[i].fertility + 0.03f); n++; }
-		}
-
-	// Wages, upkeep and the bank.
-	float costs = dailyCosts();
-	money -= costs;
-	if (money < -500)
-	{
-		// The bank steps in so that a bad year never ends the game.
-		for (size_t i = workers.size(); i-- > 1;) fire((int)i);
-		loan += 700; money += 700;
-		say(Tone::Bad, "De bank helpt één keer extra", "Je stond te ver in het rood. Het personeel is vertrokken en je lening is €700 hoger.");
-	}
-
-	// The cellar.
-	for (GrapeLot& g : grapes) { g.age += 1; if (g.age > 2) g.quality = std::fmax(5.f, g.quality - 5.f); }
+	for (GrapeLot& g : grapes) { g.age += 1; if (g.age > 3) g.quality = std::fmax(5.f, g.quality - 4.f); }
 	for (WineLot& l : wines)
 	{
 		l.days += 1;
-		if (l.fermenting && l.days >= 5)
+		const float length = stageDays(l);
+		const std::string wine = std::string(info(l.variety).name) + ", " + num(l.litres) + " liter. ";
+		if (l.stage == Stage::Barrel)
 		{
-			l.fermenting = false; l.days = 0;
-			say(Tone::Good, "Klaar met gisten", std::string(info(l.variety).name) + ", " + num(l.litres) + " liter. Bottel de wijn of laat hem rijpen op vat.");
+			// The barrel closes part of the gap to 100, until the wine is at its best. Then it slowly dries out.
+			const float peak = (float)info(l.variety).barrelMonths * MonthDays;
+			if (l.days <= peak) l.quality += (100.f - l.quality) * 0.42f / peak;
+			else if (l.days > peak * 1.5f) l.quality = std::fmax(20.f, l.quality - 0.05f);
+			if ((int)l.days == (int)peak) say(Tone::Good, "Het vat is op zijn best", wine + "Bottel hem nu voor de beste smaak.");
+			continue;
 		}
-		else if (l.barrel)
+		if (length <= 0 || l.days < length)
 		{
-			float cap = info(l.variety).ageCap, step = (cap - l.gained) * 0.055f;
-			l.gained += step; l.quality = std::fmin(100.f, l.quality + step);
+			if (l.stage == Stage::ToPress && l.days > 10) l.quality = std::fmax(5.f, l.quality - 0.6f);
+			continue;
 		}
+		l.days = 0;
+		if (l.stage == Stage::Fermenting && info(l.variety).red) { l.stage = Stage::ToPress; say(Tone::Good, "Klaar met gisten", wine + "Pers de schillen eruit."); }
+		else if (l.stage == Stage::Fermenting) l.stage = Stage::Resting;
+		else { l.stage = Stage::Ready; say(Tone::Good, "De jonge wijn is klaar", wine + "Bottel hem, of laat hem rijpen op vat."); }
 	}
-	for (BottleLot& b : bottles)
-	{
-		float cap = info(b.variety).ageCap * 0.35f, step = (cap - b.gained) * 0.02f;
-		if (!b.old) { b.gained += step; b.quality = std::fmin(100.f, b.quality + step); }
-	}
+	for (BottleLot& b : bottles) if (!b.old) { b.days += 1; if (b.days < 720) b.quality += (100.f - b.quality) * 0.00012f * (float)info(b.variety).barrelMonths / 12.f; }
 
-	// The market drifts and recovers from what you sold.
 	for (int v = 0; v < (int)Variety::Count; v++)
 	{
-		marketIndex[v] = std::fmin(1.45f, std::fmax(0.65f, marketIndex[v] + (1.f - marketIndex[v]) * 0.05f + random(-0.05f, 0.05f)));
-		demand[v] += (1.f - demand[v]) * 0.13f;
+		if (day % 5 == 0) marketIndex[v] = std::fmin(1.45f, std::fmax(0.65f, marketIndex[v] + (1.f - marketIndex[v]) * 0.05f + random(-0.05f, 0.05f)));
+		demand[v] += (1.f - demand[v]) * 0.022f;
 	}
 
-	// Visitors buy the best bottles.
-	int guests = 0;
-	if (has(Building::TastingRoom)) guests = (int)(random(2, 7) * (0.5f + reputation / 40.f) * (season() == 3 ? 0.4f : 1.f) * (1.f + 0.35f * level(Upgrade::House)));
-	if (guests > 0)
+	if (day % 7 == 0 && !bottles.empty())
 	{
+		// The stall sells simple bottles, the tasting room and the château sell the best ones.
+		int stall = has(Kind::Market) ? 2 + pick(4) : 0;
+		int guests = has(Kind::TastingRoom) ? (int)(random(3, 8) * (0.6f + reputation / 45.f) * (season() == 3 ? 0.4f : 1.f)) : 0;
+		if (has(Kind::Castle)) guests += 5 + pick(6);
 		visitors += guests;
 		float income = 0;
 		int sold = 0;
-		for (int g = 0; g < guests; g++)
+		for (int n = 0; n < stall + guests && !bottles.empty(); n++)
 		{
-			auto best = std::max_element(bottles.begin(), bottles.end(), [](const BottleLot& a, const BottleLot& b) { return a.quality < b.quality; });
-			income += 4;
-			if (best == bottles.end()) continue;
-			income += bottlePrice(best->variety, best->quality) / std::fmax(demand[(int)best->variety], 0.3f) * 1.2f;
+			const bool best = n >= stall;
+			auto b = std::max_element(bottles.begin(), bottles.end(), [best](const BottleLot& a, const BottleLot& c) { return best ? a.quality < c.quality : a.quality > c.quality; });
+			income += bottlePrice(b->variety, b->quality) / std::fmax(demand[(int)b->variety], 0.3f) * (best ? 1.25f : 1.1f);
 			sold++; bottlesSold++;
-			if (--best->count <= 0) bottles.erase(best);
+			if (--b->count <= 0) bottles.erase(b);
 		}
-		earn(income);
-		say(Tone::Good, "Proeflokaal", num((float)guests) + " gasten, " + num((float)sold) + " flessen verkocht, " + euro(income) + " verdiend.");
-	}
-	else if (level(Upgrade::House) >= 2 && random() < 0.3f)
-	{
-		float tip = random(20, 60) * level(Upgrade::House);
-		earn(tip);
-		say(Tone::Good, "Gasten op het domein", "Een gezelschap bleef slapen in het wijnhuis: " + euro(tip) + ".");
+		if (sold) { earn(income); addXp((float)sold * 0.4f); say(Tone::Good, guests ? "Gasten op het domein" : "Marktkraam", num((float)sold) + " flessen verkocht voor " + euro(income) + "."); }
 	}
 
 	for (size_t i = contracts.size(); i-- > 0;)
 	{
 		Contract& c = contracts[i];
 		if (--c.daysLeft > 0) continue;
-		if (c.accepted)
-		{
-			reputation = std::fmax(0.f, reputation - 4);
-			say(Tone::Bad, "Bestelling gemist", c.client + " heeft niets ontvangen. Je reputatie daalt.");
-		}
+		if (c.accepted) { reputation = std::fmax(0.f, reputation - 4); say(Tone::Bad, "Bestelling gemist", c.client + " heeft niets ontvangen. Je reputatie daalt."); }
 		contracts.erase(contracts.begin() + (long)i);
 	}
-	if (day % 3 == 0) rollContracts();
-	if (day % 8 == 0) rollCandidates();
-	if (dayOfYear() == 42 && !scripted) competition();
-	if (dayOfYear() == 0) say(Tone::Info, "Een nieuw jaar", "Jaar " + num((float)year()) + " begint. De knoppen gaan zo weer open.");
-	if (dayOfYear() == 38) say(Tone::Info, "De winter begint", "Tijd om te snoeien. Gesnoeide stokken geven volgend jaar betere druiven.");
-	runRules();
+	if (day % 18 == 0) rollContract();
+	if (day % MonthDays == 0) newMonth();
+	crew.newDay((has(Kind::WorkerHouse) ? 0.5f : 0.f) + 0.125f * (float)level(Upgrade::Tools), money < 0);
+	for (const CrewEvent& e : crew.events) say(e.type == CrewEvent::AsksRaise ? Tone::Info : Tone::Bad, e.title(), e.text());
+	crew.events.clear();
+	if (day % 3 == 0) runRules();
 }
 
-// ---------------------------------------------------------------- orders
-
-std::string Sim::canOrder(Task t, int plot, Variety v, bool cutting) const
+void Sim::newMonth()
 {
-	if (!plotOwned(plot)) return "Dit stuk grond is niet van jou.";
-	const Plot& p = plots[plot];
-	if (p.state == PlotState::Blocked) return "Dit is het erf.";
-	if (jobForPlot(plot)) return "Hier wordt al gewerkt.";
-	if (money < info(t).materialCost) return "Je hebt niet genoeg geld voor het materiaal.";
+	money -= monthlyCosts();
+	if (has(Kind::Chapel)) reputation = std::fmin(100.f, reputation + 1);
+	if (money < -400)
+	{
+		// The bank steps in, so that a bad year never ends the game.
+		for (int i = (int)crew.people.size(); i-- > 1;) crew.fire(i);
+		loan += 600; money += 600;
+		say(Tone::Bad, "De bank helpt je", "Je stond te ver in het rood. Het personeel is vertrokken en je lening is €600 hoger.");
+	}
+	if (month() % 2 == 0) crew.rollCandidates(4, reputation, [this] { return random(); });
+	std::string title = monthName(month());
+	title[0] = (char)(title[0] - 32);
+	say(Tone::Info, title, monthAdvice(month()));
+}
+
+// ---------------------------------------------------------------- work in the fields
+
+std::string Sim::canOrder(Task t, int i, Variety v, bool cutting) const
+{
+	if (!valid(i) || !tiles[i].owned) return "Dit stuk grond is niet van jou.";
+	const Tile& p = tiles[i];
+	if (p.kind != Kind::Field) return "Dit is geen wijngaard.";
+	if (jobForTile(i)) return "Hier wordt al gewerkt.";
+	if (info(t).materialCost > 0 && money < info(t).materialCost) return "Je hebt niet genoeg geld voor het materiaal.";
 	switch (t)
 	{
-	case Task::Clear: return p.state == PlotState::Overgrown ? "" : "Hier valt niets te ruimen.";
-	case Task::Till: return p.state == PlotState::Cleared ? "" : p.state == PlotState::Overgrown ? "Ruim eerst het struikgewas." : "Dit veld is al geploegd of beplant.";
+	case Task::Clear: return p.state == FieldState::Overgrown ? "" : "Hier valt niets te ruimen.";
+	case Task::Till: return p.state == FieldState::Cleared ? "" : p.state == FieldState::Overgrown ? "Ruim eerst het struikgewas." : "Dit veld is al geploegd of beplant.";
 	case Task::Plant:
-		if (p.state != PlotState::Tilled) return p.planted() ? "Hier staan al wijnstokken." : "Ploeg eerst de grond.";
-		if (season() == 3) return "De grond is te koud. Wacht tot de lente.";
+		if (p.state != FieldState::Tilled) return p.planted() ? "Hier staan al wijnstokken." : "Ploeg eerst de grond.";
+		if (!unlocked(v)) return std::string(info(v).name) + " komt vrij op level " + num((float)info(v).level) + ".";
 		if (v == Variety::Mamie && !cutting) return "Van oma's ras kun je alleen stekken nemen.";
-		return money < seedPrice(v, cutting) ? "Je hebt " + euro(seedPrice(v, cutting)) + " nodig." : "";
-	case Task::Weed: return p.weeds < 0.08f ? "Er staat geen onkruid." : p.state == PlotState::Overgrown ? "Dit veld moet je eerst ruimen." : "";
+		if (!inSeason(Task::Plant)) return "Planten doe je van maart tot en met mei, of in november met stekken.";
+		if (!cutting && month() == 10) return "Zaaien kan alleen in de lente. In november plant je stekken.";
+		return seedPrice(v, cutting) > 0 && money < seedPrice(v, cutting) ? "Je hebt " + euro(seedPrice(v, cutting)) + " nodig." : "";
+	case Task::Weed: return p.state == FieldState::Overgrown ? "Dit veld moet je eerst ruimen." : p.weeds < 0.08f ? "Er staat geen onkruid." : "";
 	default: break;
 	}
 	if (!p.planted()) return "Hier staan geen wijnstokken.";
@@ -370,120 +452,183 @@ std::string Sim::canOrder(Task t, int plot, Variety v, bool cutting) const
 	{
 	case Task::Water: return p.moisture > 0.85f ? "De grond is nat genoeg." : "";
 	case Task::Fertilize: return p.fertility > 0.92f ? "De grond is rijk genoeg." : "";
-	case Task::Prune: return p.pruned ? "Dit veld is al gesnoeid." : season() == 3 || dayOfYear() < 4 ? "" : "Snoeien doe je in de winter of het vroege voorjaar.";
+	case Task::Prune: return p.pruned ? "Dit veld is al gesnoeid." : inSeason(Task::Prune) ? "" : "Snoeien doe je van december tot half maart, als de stokken slapen.";
 	case Task::Spray: return p.disease < 0.04f ? "De stokken zijn gezond." : "";
-	case Task::Harvest: return p.harvested || p.ripeness < 0.55f ? "Er zijn nog geen rijpe druiven." : "";
+	case Task::Harvest:
+		if (p.harvested || p.maturity < 0.12f) return "Hier hangen dit jaar geen druiven.";
+		return p.ripeness >= 0.85f ? "" : std::string(info(p.variety).name) + " is pas rijp rond " + num((float)(info(p.variety).ripeDay % MonthDays + 1)) + " " + monthName(info(p.variety).ripeDay / MonthDays) + ".";
 	default: return "";
 	}
 }
-
-void Sim::addJob(Task t, int plot, int lot, float paid, Variety v, bool cutting)
+Task Sim::nextTask(int i) const
 {
+	if (!valid(i) || !tiles[i].field() || jobForTile(i)) return Task::Count;
+	const Tile& t = tiles[i];
+	if (t.state == FieldState::Overgrown) return Task::Clear;
+	if (t.state == FieldState::Cleared) return Task::Till;
+	if (t.state == FieldState::Tilled) return Task::Plant;
+	if (t.ripeness >= 1 && canOrder(Task::Harvest, i).empty()) return Task::Harvest;
+	if (t.weeds > 0.25f) return Task::Weed;
+	if (t.disease > 0.12f) return Task::Spray;
+	if (t.moisture < 0.35f) return Task::Water;
+	if (canOrder(Task::Prune, i).empty()) return Task::Prune;
+	if (t.fertility < 0.45f) return Task::Fertilize;
+	return Task::Count;
+}
+void Sim::addJob(Task t, int tile, int lot, float paid, Variety v, bool cutting)
+{
+	Work w;
+	w.act = (Act)(int)t;
+	if (tile >= 0) { w.q = qOf(tile); w.r = rOf(tile); w.vines = tiles[tile].planted(); }
+	w.tractor = usesTractor(t);
+	w.machine = (t == Task::Press && level(Upgrade::Press) >= 3) || (t == Task::Bottle && level(Upgrade::Bottling) >= 3);
+	w.urgent = t == Task::Harvest || t == Task::Press;
+	w.seconds = taskSeconds(t);
 	Job j;
-	j.id = nextId++; j.task = t; j.plot = plot; j.lot = lot; j.paid = paid; j.variety = v; j.cutting = cutting;
+	j.id = crew.add(w); j.task = t; j.tile = tile; j.lot = lot; j.paid = paid; j.variety = v; j.cutting = cutting;
 	jobs.push_back(j);
 }
-std::string Sim::order(Task t, int plot, Variety v, bool cutting)
+std::string Sim::order(Task t, int tile, Variety v, bool cutting)
 {
-	std::string why = canOrder(t, plot, v, cutting);
+	const std::string why = canOrder(t, tile, v, cutting);
 	if (!why.empty()) return why;
-	float cost = info(t).materialCost + (t == Task::Plant ? seedPrice(v, cutting) : 0.f);
+	const float cost = info(t).materialCost + (t == Task::Plant ? seedPrice(v, cutting) : 0.f);
 	money -= cost;
-	addJob(t, plot, -1, cost, v, cutting);
+	addJob(t, tile, -1, cost, v, cutting);
 	return "";
 }
-std::string Sim::cancel(int plot)
+std::string Sim::cancel(int tile)
 {
 	for (size_t i = 0; i < jobs.size(); i++)
-		if (jobs[i].plot == plot)
+		if (jobs[i].tile == tile)
 		{
-			for (Worker& w : workers) if (w.job == jobs[i].id) { w.job = -1; w.working = w.moving = false; w.path.clear(); }
-			if (jobs[i].progress <= 0) money += jobs[i].paid;
+			if (progress(jobs[i]) <= 0) money += jobs[i].paid;
+			crew.cancel(jobs[i].id);
 			jobs.erase(jobs.begin() + (long)i);
 			return "";
 		}
 	return "Hier staat geen werk gepland.";
 }
-const Job* Sim::jobForPlot(int plot) const { for (const Job& j : jobs) if (j.plot == plot) return &j; return nullptr; }
+const Job* Sim::jobForTile(int tile) const { for (const Job& j : jobs) if (j.tile == tile) return &j; return nullptr; }
 const Job* Sim::jobById(int id) const { for (const Job& j : jobs) if (j.id == id) return &j; return nullptr; }
+bool Sim::lotBusy(int lot) const { for (const Job& j : jobs) if (j.lot == lot) return true; return false; }
 
-std::string Sim::orderPress(int lot)
+// ---------------------------------------------------------------- inside the winery
+
+float Sim::stageDays(const WineLot& w) const
 {
-	for (const Job& j : jobs) if (j.task == Task::Press && j.lot == lot) return "Deze druiven worden al geperst.";
-	for (const GrapeLot& g : grapes) if (g.id == lot)
+	switch (w.stage)
 	{
-		if (tankUsed() >= tankCapacity() - 1) return "Alle tanks zitten vol.";
-		if (level(Upgrade::Press) >= 3) pressLot(lot); else addJob(Task::Press, -1, lot, 0);
+	case Stage::Fermenting: return info(w.variety).red ? 14.f : 21.f;
+	case Stage::Resting: return 60.f;
+	default: return 0.f;
+	}
+}
+std::string Sim::startWine(int lot)
+{
+	if (lotBusy(lot)) return "Hier wordt al aan gewerkt.";
+	for (size_t i = 0; i < grapes.size(); i++) if (grapes[i].id == lot)
+	{
+		const float room = tankCapacity() - tankUsed();
+		if (room < 5) return "Alle tanks zitten vol. Bottel wijn, vul een vat of koop een tank.";
+		if (!info(grapes[i].variety).red) { addJob(Task::Press, -1, lot, 0); return ""; }
+		// Crushed red grapes go into the vat with their skins.
+		GrapeLot& g = grapes[i];
+		const float litres = std::fmin(g.kg * 0.8f, room);
+		WineLot l;
+		l.id = nextId++; l.variety = g.variety; l.vintage = year(); l.litres = litres; l.quality = g.quality;
+		wines.push_back(l);
+		g.kg -= litres / 0.8f;
+		if (g.kg < 1) grapes.erase(grapes.begin() + (long)i);
+		addXp(8);
 		return "";
 	}
 	return "Deze druiven zijn er niet meer.";
 }
-std::string Sim::orderBottle(int lot)
+std::string Sim::pressWine(int lot)
 {
-	for (const Job& j : jobs) if (j.task == Task::Bottle && j.lot == lot) return "Deze wijn wordt al gebotteld.";
+	if (lotBusy(lot)) return "Hier wordt al aan gewerkt.";
 	for (const WineLot& l : wines) if (l.id == lot)
 	{
-		if (l.fermenting) return "De wijn is nog aan het gisten.";
-		float cost = std::floor(l.litres / 0.75f) * 0.45f;
-		if (money < 1) return "Je hebt geld nodig voor flessen en kurken.";
-		money -= std::fmin(cost, money);           // the glass merchant gives credit to a poor estate
-		if (level(Upgrade::Bottling) >= 3) bottleLot(lot); else addJob(Task::Bottle, -1, lot, cost);
+		if (l.stage != Stage::ToPress) return "Deze wijn hoeft niet geperst te worden.";
+		addJob(Task::Press, -1, lot, 0);
 		return "";
 	}
 	return "Deze wijn is er niet meer.";
 }
-std::string Sim::moveToBarrel(int lot)
+void Sim::pressNow(int grapeLot, int wineLot)
 {
-	for (const Job& j : jobs) if (j.task == Task::Bottle && j.lot == lot) return "Deze wijn wordt al gebotteld.";
-	for (size_t i = 0; i < wines.size(); i++) if (wines[i].id == lot)
+	static const float juice[] = {0.60f, 0.65f, 0.70f, 0.75f};
+	const float rate = juice[level(Upgrade::Press)], better = 1.2f * (float)level(Upgrade::Press);
+	for (WineLot& l : wines) if (l.id == wineLot)
 	{
-		if (wines[i].fermenting) return "De wijn is nog aan het gisten.";
-		if (wines[i].barrel) return "Deze wijn ligt al op vat.";
-		float room = barrelCapacity() - barrelUsed();
-		if (room < 20) return "Je hebt geen vat vrij.";
-		if (wines[i].litres > room + 0.5f)
-		{
-			WineLot part = wines[i];
-			part.id = nextId++; part.litres = room; part.barrel = true; part.days = 0;
-			wines[i].litres -= room;
-			wines.push_back(part);
-			return "";
-		}
-		wines[i].barrel = true; wines[i].days = 0;
-		return "";
+		l.stage = Stage::Resting; l.days = 0;
+		l.litres *= rate / 0.8f;
+		l.quality = std::fmin(100.f, l.quality + better);
+		pressed++; addXp(15);
+		return;
 	}
-	return "Deze wijn is er niet meer.";
-}
-void Sim::pressLot(int lot)
-{
-	for (size_t i = 0; i < grapes.size(); i++) if (grapes[i].id == lot)
+	for (size_t i = 0; i < grapes.size(); i++) if (grapes[i].id == grapeLot)
 	{
 		GrapeLot& g = grapes[i];
-		static const float juice[] = {0.60f, 0.66f, 0.72f, 0.77f};
-		const float rate = juice[level(Upgrade::Press)], room = tankCapacity() - tankUsed();
-		if (room < 1) { say(Tone::Bad, "Tanks vol", "Bottel eerst wijn of koop extra tanks."); return; }
-		const float litres = std::fmin(g.kg * rate, room);
+		const float litres = std::fmin(g.kg * rate, tankCapacity() - tankUsed());
+		if (litres < 1) { say(Tone::Bad, "Tanks vol", "Het sap kan nergens heen. Maak eerst een tank leeg."); return; }
 		WineLot l;
-		l.id = nextId++; l.variety = g.variety; l.vintage = year(); l.litres = litres;
-		l.quality = std::fmin(100.f, g.quality + 1.5f * level(Upgrade::Press));
+		l.id = nextId++; l.variety = g.variety; l.vintage = year(); l.litres = litres; l.quality = std::fmin(100.f, g.quality + better);
 		wines.push_back(l);
-		pressed++;
 		g.kg -= litres / rate;
 		if (g.kg < 1) grapes.erase(grapes.begin() + (long)i);
+		pressed++; addXp(15);
 		return;
 	}
 }
-void Sim::bottleLot(int lot)
+std::string Sim::toBarrel(int lot)
+{
+	if (lotBusy(lot)) return "Hier wordt al aan gewerkt.";
+	for (size_t i = 0; i < wines.size(); i++) if (wines[i].id == lot)
+	{
+		if (wines[i].stage == Stage::Barrel) return "Deze wijn ligt al op vat.";
+		if (wines[i].stage != Stage::Ready) return "De wijn moet eerst klaar zijn met gisten en rusten.";
+		const float room = barrelCapacity() - barrelUsed();
+		if (room < 5) return "Je hebt geen vat vrij.";
+		if (wines[i].litres > room + 0.5f)
+		{
+			WineLot part = wines[i];
+			part.id = nextId++; part.litres = room; part.stage = Stage::Barrel; part.days = 0;
+			wines[i].litres -= room;
+			wines.push_back(part);
+		}
+		else { wines[i].stage = Stage::Barrel; wines[i].days = 0; }
+		addXp(6);
+		return "";
+	}
+	return "Deze wijn is er niet meer.";
+}
+std::string Sim::bottle(int lot)
+{
+	if (lotBusy(lot)) return "Hier wordt al aan gewerkt.";
+	for (const WineLot& l : wines) if (l.id == lot)
+	{
+		if (l.stage != Stage::Ready && l.stage != Stage::Barrel) return "Deze wijn is nog niet klaar.";
+		const float cost = std::fmin(std::floor(l.litres / 0.75f) * 0.4f, std::fmax(money, 0.f));   // the glass merchant gives credit
+		money -= cost;
+		addJob(Task::Bottle, -1, lot, cost);
+		return "";
+	}
+	return "Deze wijn is er niet meer.";
+}
+void Sim::bottleNow(int lot)
 {
 	for (size_t i = 0; i < wines.size(); i++) if (wines[i].id == lot)
 	{
 		const WineLot l = wines[i];
 		wines.erase(wines.begin() + (long)i);
-		const int count = (int)(l.litres / 0.75f);
-		addBottles(l.variety, l.vintage, count, l.quality, false);
-		bottled += count;
+		const int n = (int)(l.litres / 0.75f);
+		addBottles(l.variety, l.vintage, n, l.quality, false);
+		bottled += n;
 		bestQuality = std::fmax(bestQuality, l.quality);
-		say(Tone::Good, "Gebotteld", num((float)count) + " flessen " + info(l.variety).name + " van " + num(l.quality) + " punten.");
+		addXp(15.f + (float)n * 0.15f);
+		say(Tone::Good, "Gebotteld", num((float)n) + " flessen " + info(l.variety).name + " van " + num(l.quality) + " punten.");
 		return;
 	}
 }
@@ -495,72 +640,76 @@ void Sim::addBottles(Variety v, int vintage, int count, float quality, bool old)
 	bottles.push_back(b);
 }
 
+
 // ---------------------------------------------------------------- shop
 
 float Sim::seedPrice(Variety v, bool cutting) const
 {
-	float c = v == Variety::Mamie ? 90.f : cutting ? info(v).cuttingCost : info(v).seedCost;
-	return has(Building::Nursery) ? c * 0.5f : c;
+	const float c = cutting ? info(v).cuttingCost : info(v).seedCost;
+	return has(Kind::Nursery) ? c * 0.5f : c;
 }
 float Sim::upgradeCost(Upgrade u) const { return level(u) >= info(u).maxLevel ? 0.f : info(u).cost[level(u)]; }
-std::string Sim::build(Building b)
-{
-	if (has(b)) return "Dit gebouw staat er al.";
-	if (money < info(b).cost) return "Je hebt " + euro(info(b).cost) + " nodig.";
-	money -= info(b).cost;
-	buildings[(int)b] = 1;
-	plotRevision++;
-	Note n{Tone::Good, info(b).name, "Het staat er. " + std::string(info(b).blurb), info(b).x, info(b).y, true};
-	notes.push_back(n);
-	return "";
-}
 std::string Sim::upgrade(Upgrade u)
 {
 	const float cost = upgradeCost(u);
 	if (cost <= 0) return "Dit is al het beste niveau.";
-	if (u == Upgrade::Barrels && !has(Building::BarrelCellar)) return "Bouw eerst de vatenkelder.";
-	if (u == Upgrade::Tanks && level(u) >= 1 && !has(Building::TankHall)) return "Bouw eerst de gisthal.";
+	if (level() < info(u).unlock[level(u)]) return "Dit komt vrij op level " + num((float)info(u).unlock[level(u)]) + ".";
+	if (u == Upgrade::Tractor && !has(Kind::TractorBarn)) return "Plaats eerst een tractorschuur.";
 	if (money < cost) return "Je hebt " + euro(cost) + " nodig.";
 	money -= cost;
 	upgrades[(int)u]++;
 	if (u == Upgrade::House) reputation = std::fmin(100.f, reputation + 6);
+	if (u == Upgrade::Tractor) tellCrew();
 	if (u == Upgrade::Foreman) rules = {true, true, true, true, false, true, true};
-	plotRevision++;
+	revision++;
+	addXp(20.f + cost * 0.02f);
 	say(Tone::Good, info(u).name, info(u).levels[level(u)]);
 	return "";
 }
-std::string Sim::buyDrip(int plot)
-{
-	if (!has(Building::WaterTower)) return "Je hebt eerst een watertoren nodig.";
-	if (!plotOwned(plot) || !plots[plot].planted()) return "Leg druppelslangen in een beplant veld.";
-	if (plots[plot].drip) return "Hier liggen al druppelslangen.";
-	if (money < 140) return "Je hebt €140 nodig.";
-	money -= 140;
-	plots[plot].drip = true;
-	plotRevision++;
-	return "";
-}
-int Sim::workerLimit() const { return has(Building::WorkerHouse) ? 9 : 3; }
+int Sim::workerLimit() const { return 1 + 2 * count(Kind::WorkerHouse); }
 std::string Sim::hire(int c)
 {
-	if (c < 0 || c >= (int)candidates.size()) return "Deze persoon heeft ander werk gevonden.";
-	if ((int)workers.size() >= workerLimit()) return has(Building::WorkerHouse) ? "Het personeelshuis is vol." : "Bouw een personeelshuis voor meer mensen.";
-	if (money < candidates[c].wage * 2) return "Je kunt de eerste dagen loon niet betalen.";
-	Worker w = candidates[c];
-	w.x = -96; w.y = 0;                            // they arrive over the drive
-	candidates.erase(candidates.begin() + c);
-	workers.push_back(w);
-	say(Tone::Good, "In dienst", w.name + " begint vandaag, voor " + euro(w.wage) + " per dag.");
+	if (c < 0 || c >= (int)crew.candidates.size()) return "Deze persoon heeft ander werk gevonden.";
+	if ((int)crew.people.size() >= workerLimit()) return "Plaats een personeelshuis voor meer mensen.";
+	const Hired w = crew.candidates[c];
+	if (money < w.wage) return "Je kunt de eerste maand loon niet betalen.";
+	crew.hire(c);
+	addXp(20);
+	say(Tone::Good, "In dienst", w.name + " begint vandaag, voor " + euro(w.wage) + " per maand.");
 	return "";
 }
-std::string Sim::fire(int i)
+std::string Sim::fire(int i) { return crew.fire(i) ? "" : "Je kunt jezelf niet ontslaan."; }
+std::string Sim::raise(int i)
 {
-	if (i <= 0 || i >= (int)workers.size()) return "Je kunt jezelf niet ontslaan.";
-	for (Job& j : jobs) if (j.worker == i) j.worker = -1; else if (j.worker > i) j.worker--;
-	workers.erase(workers.begin() + i);
+	if (i <= 0 || i >= (int)crew.people.size()) return "Jezelf geef je geen opslag.";
+	crew.raise(i);
 	return "";
 }
-float Sim::loanLimit() const { return 600.f + 450.f * ownedTiles() + 60.f * reputation; }
+std::string Sim::train(int i, Task t)
+{
+	if (!crew.canTrain(i, (Act)(int)t)) return "Deze cursus kan nu niet.";
+	const float cost = crew.trainingCost(crew.people[i], (Act)(int)t);
+	if (money < cost) return "Je hebt " + euro(cost) + " nodig.";
+	money -= cost;
+	crew.train(i, (Act)(int)t, MonthDays);
+	return "";
+}
+void Sim::tellCrew()
+{
+	std::vector<Crew::Land> land;
+	for (int i = 0; i < TileCount; i++)
+	{
+		const Tile& t = tiles[i];
+		if (!t.owned) continue;
+		land.push_back({qOf(i), rOf(i), t.kind == Kind::Field});
+		if (t.kind == Kind::House) crew.home = {qOf(i), rOf(i), t.turn, true};
+		if (t.kind == Kind::TractorBarn) crew.garage = {qOf(i), rOf(i), t.turn, true};
+	}
+	crew.setLand(land);
+	static const int tractors[] = {0, 1, 1, 2};
+	crew.setVehicles(tractors[level(Upgrade::Tractor)], level(Upgrade::Tractor) >= 3);
+}
+float Sim::loanLimit() const { return 200.f + 150.f * (float)level() + 25.f * reputation; }
 std::string Sim::borrow(float a)
 {
 	if (loan + a > loanLimit()) return "De bank leent je op dit moment maximaal " + euro(loanLimit()) + ".";
@@ -575,26 +724,26 @@ std::string Sim::repay(float a)
 	loan -= a; money -= a;
 	return "";
 }
-float Sim::dailyCosts() const
+float Sim::monthlyCosts() const
 {
 	float fixed = 0, wages = 0;
-	for (int b = 0; b < (int)Building::Count; b++) if (buildings[b]) fixed += info((Building)b).upkeep;
-	fixed += 3.f * level(Upgrade::Foreman) * 5.f + 1.5f * level(Upgrade::Tractor);
-	for (const Worker& w : workers) wages += w.wage;
-	return fixed * (has(Building::Solar) ? 0.5f : 1.f) + wages + loan * 0.004f;
+	for (const Tile& t : tiles) if (t.owned) fixed += info(t.kind).upkeep;
+	fixed += 60.f * (float)level(Upgrade::Foreman) + 8.f * (float)level(Upgrade::Tractor);
+	wages = crew.wages();
+	return fixed * (has(Kind::Solar) ? 0.5f : 1.f) + wages + loan * 0.01f;
 }
 float Sim::tankCapacity() const
 {
-	static const float extra[] = {450, 1100, 3600, 9600, 23600};
-	return extra[level(Upgrade::Tanks)] + (has(Building::TankHall) ? 3000.f : 0.f);
+	static const float litres[] = {150, 350, 900, 1900};
+	return litres[level(Upgrade::Tanks)] + 1500.f * (float)count(Kind::TankHall);
 }
-float Sim::tankUsed() const { float s = 0; for (const WineLot& l : wines) if (!l.barrel) s += l.litres; return s; }
+float Sim::tankUsed() const { float s = 0; for (const WineLot& l : wines) if (l.stage != Stage::Barrel) s += l.litres; return s; }
 float Sim::barrelCapacity() const
 {
-	static const float count[] = {0, 6, 20, 50, 110};
-	return 225.f * (2 + (has(Building::BarrelCellar) ? 12 : 0) + count[level(Upgrade::Barrels)]);
+	static const float n[] = {2, 4, 8, 16};
+	return 55.f * (n[level(Upgrade::Barrels)] + 8.f * (float)count(Kind::BarrelCellar));    // small casks
 }
-float Sim::barrelUsed() const { float s = 0; for (const WineLot& l : wines) if (l.barrel) s += l.litres; return s; }
+float Sim::barrelUsed() const { float s = 0; for (const WineLot& l : wines) if (l.stage == Stage::Barrel) s += l.litres; return s; }
 
 // ---------------------------------------------------------------- selling
 
@@ -616,10 +765,11 @@ std::string Sim::sellBottles(int lot, int count)
 		for (int n = 0; n < count; n++)
 		{
 			total += bottlePrice(b.variety, b.quality);
-			demand[(int)b.variety] = std::fmax(0.25f, demand[(int)b.variety] - 0.0022f);
+			demand[(int)b.variety] = std::fmax(0.25f, demand[(int)b.variety] - 0.0018f);
 		}
 		earn(total);
 		bottlesSold += count;
+		addXp((float)count * 0.5f);
 		reputation = std::fmin(100.f, std::fmax(0.f, reputation + count * (b.quality - 55.f) * 0.0006f));
 		b.count -= count;
 		if (b.count <= 0) bottles.erase(bottles.begin() + (long)i);
@@ -629,7 +779,7 @@ std::string Sim::sellBottles(int lot, int count)
 }
 std::string Sim::sellGrapes(int lot)
 {
-	for (const Job& j : jobs) if (j.task == Task::Press && j.lot == lot) return "Deze druiven worden al geperst.";
+	if (lotBusy(lot)) return "Deze druiven worden al geperst.";
 	for (size_t i = 0; i < grapes.size(); i++) if (grapes[i].id == lot)
 	{
 		earn(grapePrice(grapes[i]));
@@ -639,7 +789,7 @@ std::string Sim::sellGrapes(int lot)
 	return "Deze druiven zijn er niet meer.";
 }
 
-void Sim::rollContracts()
+void Sim::rollContract()
 {
 	static const char* clients[] = {"Café du Pont", "Restaurant La Treille", "Hôtel des Vignes", "Bistro Chez Colette", "Slagerij Morel", "Wijnhandel De Kurk, Utrecht", "Château-hotel Montclair", "Brasserie Lyonnaise", "Wijnbar Vino, Antwerpen", "Traiteur Dubois", "Le Petit Bouchon", "Sommelier A. Renard"};
 	int open = 0;
@@ -648,13 +798,11 @@ void Sim::rollContracts()
 	Contract c;
 	c.id = nextId++;
 	c.client = clients[pick(12)];
-	const float size = 1.f + reputation / 14.f + (float)ownedTiles() * 0.12f;
-	c.count = std::max(6, (int)(random(6, 15) * size / 6.f) * 6);
-	c.minQuality = (int)std::fmin(92.f, random(42, 60) + reputation * 0.35f);
-	c.daysLeft = 10 + pick(20);
-	// Ask for something the player grows, or for any wine.
+	c.count = std::max(6, (int)(random(6, 13) * (1.f + (float)level() * 0.16f) / 6.f) * 6);
+	c.minQuality = (int)std::fmin(90.f, random(40, 56) + (float)level() * 0.9f + reputation * 0.15f);
+	c.daysLeft = 90 + pick(180);
 	std::vector<int> grown;
-	for (const Plot& p : plots) if (p.planted()) grown.push_back((int)p.variety);
+	for (const Tile& t : tiles) if (t.planted()) grown.push_back((int)t.variety);
 	float base = 10;
 	if (!grown.empty() && random() < 0.55f) { c.variety = grown[pick((int)grown.size())]; base = info((Variety)c.variety).price; }
 	c.pricePer = std::round(base * 0.32f * std::exp(0.0225f * ((float)c.minQuality - 10.f)) * random(1.3f, 1.75f) * (1.f + reputation / 220.f) * 10.f) / 10.f;
@@ -682,6 +830,7 @@ std::string Sim::deliverContract(int id)
 		earn(c.pricePer * c.count);
 		bottlesSold += c.count; contractsDone++;
 		reputation = std::fmin(100.f, reputation + 3);
+		addXp(30.f + (float)c.count * 0.5f);
 		say(Tone::Good, "Bestelling geleverd", c.client + " betaalt " + euro(c.pricePer * c.count) + ".");
 		contracts.erase(contracts.begin() + (long)i);
 		return "";
@@ -689,261 +838,92 @@ std::string Sim::deliverContract(int id)
 	return "Deze bestelling is verlopen.";
 }
 
-void Sim::competition()
-{
-	const BottleLot* best = nullptr;
-	for (const BottleLot& b : bottles) if (!b.old && (!best || b.quality > best->quality)) best = &b;
-	if (!best) { say(Tone::Info, "Wijnwedstrijd", "Je had dit jaar nog geen eigen wijn om in te sturen."); return; }
-	const float score = best->quality + random(-4, 4);
-	const char* medal = score >= 91 ? "goud" : score >= 83 ? "zilver" : score >= 75 ? "brons" : nullptr;
-	const std::string wine = info(best->variety).name;
-	if (!medal) { say(Tone::Info, "Wijnwedstrijd", "Je " + wine + " kreeg " + num(score) + " punten. Net geen medaille."); return; }
-	const float prize = score >= 91 ? 2500.f : score >= 83 ? 1000.f : 400.f;
-	medals++;
-	earn(prize);
-	reputation = std::fmin(100.f, reputation + (score >= 91 ? 15.f : score >= 83 ? 9.f : 5.f));
-	say(Tone::Good, std::string("Medaille: ") + medal, "Je " + wine + " kreeg " + num(score) + " punten en wint " + euro(prize) + ".");
-}
-
-void Sim::rollCandidates()
-{
-	static const char* first[] = {"Amélie", "Luc", "Margaux", "Étienne", "Camille", "Baptiste", "Inès", "Rémi", "Solène", "Yanis", "Claire", "Mathieu", "Noémie", "Hugo", "Fatima", "Olivier"};
-	static const char* last[] = {"Garnier", "Perrin", "Lefèvre", "Roux", "Blanc", "Marchand", "Benali", "Chevalier", "Fabre", "Girard"};
-	candidates.clear();
-	for (int i = 0; i < 4; i++)
-	{
-		Worker w;
-		w.name = std::string(first[pick(16)]) + " " + last[pick(10)];
-		w.skill = std::round(random(0.65f, 1.15f + reputation / 120.f) * 20.f) / 20.f;
-		w.wage = std::round(3.f + 8.f * w.skill * w.skill);
-		w.look = pick(6);
-		w.specialty = (Task)pick((int)Task::Uproot);
-		candidates.push_back(w);
-	}
-}
-
 // ---------------------------------------------------------------- automatic work
 
 void Sim::runRules()
 {
-	runWinery();
 	if (!level(Upgrade::Foreman)) return;
+	if (rules.winery) runWinery();
 	int queued = (int)jobs.size();
-	const int limit = 4 + 5 * (int)workers.size();
+	const int limit = 3 + 3 * (int)crew.people.size();
 	auto give = [&](Task t, int i) { if (queued < limit && order(t, i).empty()) queued++; };
-	// The harvest comes first, because it cannot wait.
-	for (int i = 0; rules.harvest && i < (int)plots.size(); i++) if (plots[i].planted() && plots[i].ripeness >= 1.02f && !plots[i].harvested && plots[i].maturity > 0.12f) give(Task::Harvest, i);
-	for (int i = 0; i < (int)plots.size(); i++)
+	for (int i = 0; rules.harvest && i < TileCount; i++) if (tiles[i].planted() && tiles[i].ripeness >= 1.01f) give(Task::Harvest, i);
+	for (int i = 0; i < TileCount; i++)
 	{
-		const Plot& p = plots[i];
-		if (!plotOwned(i) || !p.planted()) continue;
-		if (rules.water && p.moisture < 0.32f && season() != 3) give(Task::Water, i);
-		if (rules.spray && p.disease > 0.18f) give(Task::Spray, i);
-		if (rules.weed && p.weeds > 0.3f) give(Task::Weed, i);
-		if (rules.prune && !p.pruned) give(Task::Prune, i);
-		if (rules.fertilize && p.fertility < 0.45f) give(Task::Fertilize, i);
+		const Tile& t = tiles[i];
+		if (!t.planted()) continue;
+		if (rules.water && t.moisture < 0.32f) give(Task::Water, i);
+		if (rules.spray && t.disease > 0.18f) give(Task::Spray, i);
+		if (rules.weed && t.weeds > 0.3f) give(Task::Weed, i);
+		if (rules.prune && !t.pruned) give(Task::Prune, i);
+		if (rules.fertilize && t.fertility < 0.45f) give(Task::Fertilize, i);
 	}
 }
 void Sim::runWinery()
 {
-	const bool foreman = level(Upgrade::Foreman) && rules.winery;
-	std::vector<int> ids;
-	if (foreman || level(Upgrade::Press) >= 3) { for (const GrapeLot& g : grapes) ids.push_back(g.id); for (int id : ids) orderPress(id); }
-	ids.clear();
-	if (foreman)
+	std::vector<std::pair<int, Stage>> ids;
+	for (const GrapeLot& g : std::vector<GrapeLot>(grapes)) startWine(g.id);
+	for (const WineLot& l : wines)
+		if (l.stage != Stage::Barrel || l.days >= (float)info(l.variety).barrelMonths * MonthDays) ids.push_back({l.id, l.stage});
+	for (const auto& l : ids)
 	{
-		for (const WineLot& l : wines) if (!l.fermenting && !l.barrel) ids.push_back(l.id);
-		for (int id : ids) if (!moveToBarrel(id).empty()) orderBottle(id);
-		ids.clear();
-		for (const WineLot& l : wines) if (l.barrel && l.days >= 22) ids.push_back(l.id);
-		for (int id : ids) orderBottle(id);
+		if (l.second == Stage::ToPress) pressWine(l.first);
+		if (l.second == Stage::Barrel || (l.second == Stage::Ready && !toBarrel(l.first).empty())) bottle(l.first);
 	}
 }
 
-// ---------------------------------------------------------------- workers
+// ---------------------------------------------------------------- work that gets done
 
 bool Sim::usesTractor(Task t) const { return level(Upgrade::Tractor) > 0 && (t == Task::Clear || t == Task::Till || t == Task::Fertilize || t == Task::Spray); }
-float Sim::taskSeconds(Task t, const Worker& w) const
+float Sim::taskSeconds(Task t) const
 {
-	static const float tools[] = {0.62f, 1.f, 1.45f, 2.1f, 3.f}, tractor[] = {1, 2.2f, 4.5f, 8}, press[] = {0.6f, 1, 2.2f, 5};
-	float speed = w.skill * (!w.self && w.specialty == t ? 1.3f : 1.f);
-	if (usesTractor(t)) speed *= tractor[level(Upgrade::Tractor)];
-	else if (t == Task::Press) speed *= press[level(Upgrade::Press)];
-	else if (t == Task::Bottle) speed *= press[level(Upgrade::Bottling)];
-	else speed *= tools[level(Upgrade::Tools)];
-	if (t == Task::Water && has(Building::WaterTower)) speed *= 2;
-	return info(t).seconds / speed;
+	static const float tools[] = {0.62f, 1.f, 1.45f, 2.1f, 3.f}, tractor[] = {1, 2.2f, 4, 5}, machine[] = {0.6f, 1, 2.2f, 5};
+	return info(t).seconds / (usesTractor(t) ? tractor[level(Upgrade::Tractor)] : t == Task::Press ? machine[level(Upgrade::Press)]
+		: t == Task::Bottle ? machine[level(Upgrade::Bottling)] : tools[level(Upgrade::Tools)]);
 }
+float Sim::progress(const Job& j) const { const Work* w = crew.find(j.id); return w ? w->progress : 0.f; }
 
-bool Sim::walkable(float x, float y) const
+void Sim::finish(const Job& job)
 {
-	auto hit = [&](const Rect& r) { return std::fabs(x - r.x) < r.hx + 0.6f && std::fabs(y - r.y) < r.hy + 0.6f; };
-	if (hit(House) || hit(Barn)) return false;
-	for (int b = 0; b < (int)Building::Count; b++)
-		if (buildings[b] && hit({info((Building)b).x, info((Building)b).y, info((Building)b).halfX, info((Building)b).halfY})) return false;
-	return true;
-}
-
-// Walk over the lanes between the plots: a grid of crossings every 20 metres.
-void Sim::route(Worker& w, float tx, float ty)
-{
-	constexpr int N = GridPlots + 1;
-	auto pos = [](int n) { return (float)n * PlotSize - WorldHalf; };
-	auto node = [&](float v) { return std::min(N - 1, std::max(0, (int)std::lround((v + WorldHalf) / PlotSize))); };
-	w.path.clear();
-	const float dx = tx - w.x, dy = ty - w.y;
-	bool direct = dx * dx + dy * dy < 15 * 15;
-	for (int i = 1; direct && i < 15; i++) direct = walkable(w.x + dx * i / 15.f, w.y + dy * i / 15.f);
-	if (!direct)
-	{
-		const int start = node(w.y) * N + node(w.x), goal = node(ty) * N + node(tx);
-		std::vector<int> from(N * N, -1), open{start};
-		from[start] = start;
-		const int steps[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-		const int flip = w.look % 2 ? 1 : 0;       // half of the people prefer the other way round
-		for (size_t head = 0; head < open.size() && from[goal] < 0; head++)
-		{
-			const int c = open[head], cx = c % N, cy = c / N;
-			for (int s = 0; s < 4; s++)
-			{
-				const int* st = steps[(s + flip * 2) % 4];
-				const int nx = cx + st[0], ny = cy + st[1];
-				if (nx < 0 || ny < 0 || nx >= N || ny >= N || from[ny * N + nx] >= 0) continue;
-				bool ok = true;
-				for (int k = 1; ok && k <= 8; k++) ok = walkable(pos(cx) + st[0] * k * 2.5f, pos(cy) + st[1] * k * 2.5f);
-				if (!ok) continue;
-				from[ny * N + nx] = c;
-				open.push_back(ny * N + nx);
-			}
-		}
-		if (from[goal] >= 0)
-		{
-			std::vector<int> back;
-			for (int c = goal; c != start; c = from[c]) back.push_back(c);
-			back.push_back(start);
-			for (size_t i = back.size(); i-- > 0;) { w.path.push_back(pos(back[i] % N)); w.path.push_back(pos(back[i] / N)); }
-		}
-	}
-	w.path.push_back(tx); w.path.push_back(ty);
-	w.moving = true;
-}
-
-void Sim::assignJobs()
-{
-	for (int i = 0; i < (int)workers.size(); i++)
-	{
-		Worker& w = workers[i];
-		if (w.job >= 0) continue;
-		Job* best = nullptr;
-		float bestScore = 1e9f;
-		for (Job& j : jobs)
-		{
-			if (j.worker >= 0) continue;
-			float x = BarnDoorX, y = BarnDoorY;
-			if (j.plot >= 0) plotCentre(j.plot, x, y);
-			float score = std::hypot(x - w.x, y - w.y) + (float)(j.id % 1000) * 0.05f - (w.specialty == j.task && !w.self ? 60.f : 0.f) - (j.task == Task::Harvest ? 80.f : 0.f);
-			if (score < bestScore) { bestScore = score; best = &j; }
-		}
-		if (best)
-		{
-			best->worker = i;
-			w.job = best->id;
-			float x = BarnDoorX, y = BarnDoorY;
-			if (best->plot >= 0) { plotCentre(best->plot, x, y); x -= PlotInner; y -= PlotInner; }
-			route(w, x, y);
-		}
-	}
-}
-
-void Sim::moveWorker(Worker& w, float seconds)
-{
-	const bool ride = w.job >= 0 && jobById(w.job) && usesTractor(jobById(w.job)->task);
-	float left = seconds * (ride ? 9.f : 5.5f);
-	while (left > 0 && !w.path.empty())
-	{
-		const float dx = w.path[0] - w.x, dy = w.path[1] - w.y, d = std::hypot(dx, dy);
-		if (d > 0.01f) w.heading = std::atan2(dy, dx);
-		if (d <= left) { w.x = w.path[0]; w.y = w.path[1]; left -= d; w.path.erase(w.path.begin(), w.path.begin() + 2); }
-		else { w.x += dx / d * left; w.y += dy / d * left; left = 0; }
-	}
-	w.moving = !w.path.empty();
-}
-
-void Sim::finish(Job job, Worker& w)
-{
-	if (job.task == Task::Press) { pressLot(job.lot); return; }
-	if (job.task == Task::Bottle) { bottleLot(job.lot); return; }
-	Plot& p = plots[job.plot];
-	const VarietyInfo& v = info(p.variety);
+	if (job.task == Task::Press) { pressNow(job.lot, job.lot); return; }
+	if (job.task == Task::Bottle) { bottleNow(job.lot); return; }
+	Tile& p = tiles[job.tile];
+	static const float gain[] = {8, 6, 12, 2, 2, 3, 6, 3, 25, 2, 0, 0};
+	addXp(gain[(int)job.task]);
 	switch (job.task)
 	{
-	case Task::Clear: p.state = PlotState::Cleared; p.weeds = 0.25f; if (random() < 0.12f) { float find = random(15, 60); earn(find); sayAt(Tone::Good, "Gevonden", "Tussen de braamstruiken lag oud gereedschap. Je verkoopt het voor " + euro(find) + ".", job.plot); } break;
-	case Task::Till: p.state = PlotState::Tilled; p.weeds = 0; break;
+	case Task::Clear:
+		p.state = FieldState::Cleared; p.weeds = 0.25f;
+		if (random() < 0.2f) { const float find = random(10, 35); earn(find); sayAt(Tone::Good, "Gevonden", "Tussen de braamstruiken lag oud gereedschap. Je verkoopt het voor " + euro(find) + ".", job.tile); }
+		break;
+	case Task::Till: p.state = FieldState::Tilled; p.weeds = 0; break;
 	case Task::Plant:
-		p.state = PlotState::Planted; p.variety = job.variety; p.age = 0; p.health = 0.95f; p.disease = 0; p.crop = 1; p.drip = false;
-		p.maturity = job.cutting ? 0.30f : 0.05f; p.ripeness = 0; p.pruned = true; p.weeds = 0;
-		p.harvested = dayOfYear() > 16;            // planted too late for grapes this year
+		p.state = FieldState::Planted; p.variety = job.variety; p.age = 0; p.health = 0.95f; p.disease = 0; p.crop = 1;
+		p.maturity = job.cutting ? 0.25f : 0.02f; p.ripeness = 0; p.pruned = true; p.weeds = 0;
+		p.harvested = !job.cutting || month() == 10;       // seedlings bear their first grapes next year
 		break;
 	case Task::Water: p.moisture = 1; break;
 	case Task::Fertilize: p.fertility = clamp01(p.fertility + 0.4f); break;
 	case Task::Weed: p.weeds = 0; break;
 	case Task::Prune: p.pruned = true; p.health = clamp01(p.health + 0.05f); break;
 	case Task::Spray: p.disease *= 0.12f; break;
-	case Task::Uproot: p.state = PlotState::Cleared; p.maturity = p.age = p.ripeness = 0; p.drip = false; break;
+	case Task::Uproot: p.state = FieldState::Cleared; p.maturity = p.age = p.ripeness = 0; break;
 	case Task::Harvest:
 	{
-		const float kg = expectedKg(p), q = expectedQuality(p);
+		const float kg = expectedKg(job.tile), q = expectedQuality(p);
 		p.harvested = true; p.ripeness = 0;
 		harvests++;
+		addXp(q * 0.25f);
 		GrapeLot* same = nullptr;
-		for (GrapeLot& g : grapes)
-		{
-			bool busy = false;
-			for (const Job& j : jobs) busy |= j.task == Task::Press && j.lot == g.id;
-			if (g.variety == p.variety && g.age < 1 && !busy) same = &g;
-		}
+		for (GrapeLot& g : grapes) if (g.variety == p.variety && g.age < 2 && !lotBusy(g.id)) same = &g;
 		if (same) { same->quality = (same->quality * same->kg + q * kg) / (same->kg + kg); same->kg += kg; }
-		else grapes.push_back({nextId++, p.variety, kg, q, 0});
-		sayAt(Tone::Good, "Geoogst", num(kg) + " kg " + v.name + ", " + num(q) + " punten.", job.plot);
-		if (level(Upgrade::Foreman)) runWinery();
+		else { GrapeLot g; g.id = nextId++; g.variety = p.variety; g.kg = kg; g.quality = q; grapes.push_back(g); }
+		sayAt(Tone::Good, "Geoogst", num(kg) + " kg " + info(p.variety).name + ", " + num(q) + " punten. Begin binnen drie dagen met wijn maken.", job.tile);
 		break;
 	}
 	default: break;
 	}
-	if (!w.self) w.skill = std::fmin(2.f, w.skill + 0.0015f);
-	plotRevision++;
-}
-
-void Sim::checkGoals()
-{
-	if (scripted) return;
-	auto state = [&](PlotState s) { return std::any_of(plots.begin(), plots.end(), [&](const Plot& p) { return p.state == s; }); };
-	bool done = false;
-	switch (goalIndex)
-	{
-	case 0: for (const Plot& p : plots) done |= p.planted() && p.weeds < 0.3f; break;
-	case 1: done = bottlesSold >= 6; break;
-	case 2: done = state(PlotState::Tilled); break;
-	case 3: for (const Plot& p : plots) done |= p.planted() && p.variety != Variety::Mamie; for (const Plot& p : plots) done |= p.planted() && p.age < 5 && p.variety == Variety::Mamie; break;
-	case 4: { int n = 0; for (const Plot& p : plots) n += p.planted() && p.health > 0.75f && p.weeds < 0.35f; done = n >= 3; break; }
-	case 5: done = harvests > 0; break;
-	case 6: done = pressed > 0; break;
-	case 7: done = bottled > 0; break;
-	case 8: done = contractsDone > 0; break;
-	case 9: done = workers.size() > 1; break;
-	case 10: done = level(Upgrade::House) >= 1; break;
-	case 11: done = ownedTiles() > 4; break;
-	case 12: done = bestQuality >= 85; break;
-	case 13: done = medals > 0; break;
-	case 14: done = level(Upgrade::House) >= 3; break;
-	default: return;
-	}
-	if (!done) return;
-	earn(Goals[goalIndex].reward);
-	say(Tone::Good, "Doel gehaald: " + std::string(Goals[goalIndex].title), "Je krijgt " + euro(Goals[goalIndex].reward) + " uit oma's spaarpot.");
-	goalIndex++;
-	if (const Goal* g = goal()) say(Tone::Letter, g->title, g->text);
-	else say(Tone::Letter, "Ik ben trots op je", "Dit is het domein waar ik altijd van droomde. Geniet ervan, en maak er vooral veel wijn.");
+	revision++;
 }
 
 void Sim::advance(float seconds)
@@ -952,41 +932,19 @@ void Sim::advance(float seconds)
 	{
 		const float dt = std::fmin(seconds, 0.25f);
 		seconds -= dt;
-		assignJobs();
-		for (int i = 0; i < (int)workers.size(); i++)
-		{
-			Worker& w = workers[i];
-			w.working = false;
-			if (w.moving) { moveWorker(w, dt); continue; }
-			if (w.job < 0) { if (std::hypot(w.x - 27.f, w.y - (float)(i * 2 - 4)) > 25.f) route(w, 27, (float)(i * 2 - 4)); continue; }
-			Job* job = nullptr;
-			for (Job& j : jobs) if (j.id == w.job) job = &j;
-			if (!job) { w.job = -1; continue; }
-			w.working = true;
-			job->progress += dt / taskSeconds(job->task, w);
-			if (job->plot >= 0)
+		crew.advance(dt);
+		const std::vector<Work> done = std::move(crew.finished);
+		crew.finished.clear();
+		for (const Work& w : done)
+			for (size_t i = 0; i < jobs.size(); i++) if (jobs[i].id == w.id)
 			{
-				// Walk up and down the rows while the work goes on.
-				float cx, cy;
-				plotCentre(job->plot, cx, cy);
-				const float p = std::fmin(job->progress, 0.999f) * (usesTractor(job->task) ? 4.f : 8.f);
-				const int row = (int)p;
-				float along = p - (float)row;
-				const bool back = row % 2 == 1;
-				const float width = 2.f * PlotInner / (usesTractor(job->task) ? 4.f : 8.f);
-				w.x = cx + (back ? 1.f - 2.f * along : 2.f * along - 1.f) * PlotInner;
-				w.y = cy - PlotInner + ((float)row + 0.5f) * width;
-				w.heading = back ? 3.14159f : 0.f;
+				const Job job = jobs[i];
+				jobs.erase(jobs.begin() + (long)i);
+				finish(job);
+				break;
 			}
-			if (job->progress < 1) continue;
-			const Job done = *job;
-			jobs.erase(jobs.begin() + (job - jobs.data()));
-			w.job = -1; w.working = false;
-			finish(done, w);
-		}
 		dayPart += dt / DaySeconds;
 		if (dayPart >= 1) { dayPart -= 1; newDay(); }
-		checkGoals();
 	}
 }
 
@@ -1032,51 +990,42 @@ template <class A, class T, class F> static void list(A& a, std::vector<T>& v, F
 
 template <class A> void Sim::io(A& a)
 {
-	a(money); a(loan); a(reputation); a(day); a(dayPart); a(rng); a(nextId); a(temperature);
-	a(goalIndex); a(medals); a(earned); a(bestQuality); a(bottlesSold); a(harvests); a(pressed); a(bottled); a(visitors); a(contractsDone);
+	a(money); a(loan); a(reputation); a(xp); a(playerLevel); a(day); a(dayPart); a(rng); a(nextId); a(temperature);
+	a(earned); a(bestQuality); a(bottlesSold); a(harvests); a(pressed); a(bottled); a(visitors); a(contractsDone);
 	a(rules.water); a(rules.weed); a(rules.prune); a(rules.spray); a(rules.fertilize); a(rules.harvest); a(rules.winery);
-	for (float& c : cash30) a(c);
-	list(a, tiles, [&](uint8_t& t) { a(t); });
-	list(a, buildings, [&](int& t) { a(t); });
 	list(a, upgrades, [&](int& t) { a(t); });
 	list(a, marketIndex, [&](float& t) { a(t); });
 	list(a, demand, [&](float& t) { a(t); });
 	list(a, forecast, [&](Weather& t) { a.enumeration(t); });
-	list(a, plots, [&](Plot& p) {
-		a.enumeration(p.state); a.enumeration(p.variety); a.enumeration(p.soil);
-		a(p.maturity); a(p.age); a(p.moisture); a(p.fertility); a(p.weeds); a(p.disease); a(p.health); a(p.ripeness); a(p.crop);
-		a(p.pruned); a(p.harvested); a(p.drip); });
-	auto person = [&](Worker& w) {
-		a(w.name); a(w.skill); a(w.wage); a(w.look); a.enumeration(w.specialty); a(w.self); a(w.x); a(w.y); a(w.heading); a(w.job); a(w.moving);
-		list(a, w.path, [&](float& f) { a(f); }); };
-	list(a, workers, person);
-	list(a, candidates, person);
-	list(a, jobs, [&](Job& j) { a(j.id); a.enumeration(j.task); a(j.plot); a(j.lot); a.enumeration(j.variety); a(j.cutting); a(j.progress); a(j.worker); a(j.paid); });
+	list(a, tiles, [&](Tile& t) {
+		a.enumeration(t.ground); a.enumeration(t.soil); a(t.owned); a.enumeration(t.kind); a(t.turn); a.enumeration(t.state); a.enumeration(t.variety);
+		a(t.maturity); a(t.age); a(t.moisture); a(t.fertility); a(t.weeds); a(t.disease); a(t.health); a(t.ripeness); a(t.crop); a(t.pruned); a(t.harvested); });
+	crew.io(a);
+	list(a, jobs, [&](Job& j) { a(j.id); a.enumeration(j.task); a(j.tile); a(j.lot); a.enumeration(j.variety); a(j.cutting); a(j.paid); });
 	list(a, grapes, [&](GrapeLot& g) { a(g.id); a.enumeration(g.variety); a(g.kg); a(g.quality); a(g.age); });
-	list(a, wines, [&](WineLot& l) { a(l.id); a.enumeration(l.variety); a(l.vintage); a(l.litres); a(l.quality); a(l.days); a(l.fermenting); a(l.barrel); a(l.gained); });
-	list(a, bottles, [&](BottleLot& b) { a(b.id); a.enumeration(b.variety); a(b.vintage); a(b.count); a(b.quality); a(b.gained); a(b.old); });
+	list(a, wines, [&](WineLot& l) { a(l.id); a.enumeration(l.variety); a(l.vintage); a(l.litres); a(l.quality); a(l.days); a.enumeration(l.stage); });
+	list(a, bottles, [&](BottleLot& b) { a(b.id); a.enumeration(b.variety); a(b.vintage); a(b.count); a(b.quality); a(b.days); a(b.old); });
 	list(a, contracts, [&](Contract& c) { a(c.id); a(c.client); a(c.variety); a(c.count); a(c.minQuality); a(c.daysLeft); a(c.pricePer); a(c.accepted); });
 }
 std::string Sim::save() const
 {
 	Writer w;
-	w.out = "WINEYARD1 ";
+	w.out = "WINEYARD3 ";
 	const_cast<Sim*>(this)->io(w);
 	return w.out;
 }
 bool Sim::load(const std::string& text)
 {
-	if (text.compare(0, 10, "WINEYARD1 ") != 0) return false;
+	if (text.compare(0, 10, "WINEYARD3 ") != 0) return false;
 	Reader r{text.data() + 10, text.data() + text.size()};
 	Sim s(1);
 	s.io(r);
-	const bool sound = r.ok && s.plots.size() == plots.size() && s.tiles.size() == tiles.size() && s.buildings.size() == buildings.size()
-		&& s.upgrades.size() == upgrades.size() && s.marketIndex.size() == marketIndex.size() && s.demand.size() == demand.size()
-		&& s.forecast.size() == 5 && !s.workers.empty();
+	const bool sound = r.ok && s.tiles.size() == tiles.size() && s.upgrades.size() == upgrades.size() && s.marketIndex.size() == marketIndex.size()
+		&& s.demand.size() == demand.size() && s.forecast.size() == 6;
 	if (!sound) return false;
+	s.tellCrew();
 	s.notes.clear();
-	s.plotRevision = plotRevision + 1;
-	s.scripted = scripted;
+	s.revision = revision + 1;
 	*this = s;
 	return true;
 }

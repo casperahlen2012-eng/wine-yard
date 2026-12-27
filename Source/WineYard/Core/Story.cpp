@@ -17,12 +17,12 @@ template <class T> static int findId(const std::vector<T>& table, const std::str
 	for (size_t i = 0; i < table.size(); i++) if (id == table[i].id) return (int)i;
 	return -1;
 }
+static int ownedTiles(const Sim& sim) { return (int)std::count_if(sim.tiles.begin(), sim.tiles.end(), [](const Tile& t) { return t.owned; }); }
 static int bottleStock(const Sim& sim) { int n = 0; for (const BottleLot& b : sim.bottles) n += b.count; return n; }
-static void giveMoney(Sim& sim, float amount) { sim.money += amount; if (amount > 0) sim.earned += amount; }
-static void addReputation(Sim& sim, float amount) { sim.reputation = std::fmin(100.f, std::fmax(0.f, sim.reputation + amount)); }
-static bool isGrowing(const Sim& sim) { return sim.dayOfYear() >= 2 && sim.dayOfYear() < 36; }
-static int harvestMonth(Variety v) { return (info(v).ripeDay * 12 / YearDays + 2) % 12 + 1; }
-static bool isRipe(const Plot& p) { return p.planted() && !p.harvested && p.ripeness >= 1 && p.maturity > 0.12f; }
+static void giveMoney(Sim& sim, float amount) { if (amount > 0) sim.reward(amount, 0); else sim.money += amount; }
+static void addReputation(Sim& sim, float amount) { sim.reward(0, 0, amount); }
+static bool isGrowing(const Sim& sim) { return sim.dayOfYear() >= 90 && sim.dayOfYear() < 300; }
+static bool isRipe(const Tile& p) { return p.planted() && !p.harvested && p.ripeness >= 1 && p.maturity > 0.12f; }
 
 Story::Story(uint32_t seed)
 {
@@ -46,11 +46,8 @@ float Story::random()
 
 void Story::begin(Sim& sim)
 {
-	sim.scripted = true;
-	// The Sim opens with a letter of its own for games without a Story.
-	sim.notes.erase(std::remove_if(sim.notes.begin(), sim.notes.end(), [](const Note& n) { return n.tone == Tone::Letter; }), sim.notes.end());
 	today = sim.day;
-	nextEventDay = today + 6;
+	nextEventDay = today + 25;
 	yearStart = {sim.year(), sim.earned, sim.bestQuality, sim.bottlesSold, sim.contractsDone, sim.visitors};
 	contractsSeen = sim.contractsDone;
 	census = count(sim);
@@ -60,7 +57,6 @@ void Story::begin(Sim& sim)
 
 void Story::update(Sim& sim)
 {
-	sim.scripted = true;
 	census = count(sim);
 	watchContracts(sim);
 	if (sim.day != today) newDay(sim);
@@ -75,26 +71,29 @@ Story::Census Story::count(const Sim& sim) const
 {
 	Census c;
 	bool kinds[(int)Variety::Count] = {};
-	const bool growing = isGrowing(sim), winter = sim.dayOfYear() >= 39;
-	for (int i = 0; i < (int)sim.plots.size(); i++)
+	const int d = sim.dayOfYear();
+	const bool growing = isGrowing(sim), winter = d >= 330 || d < 75;
+	for (const Tile& t : sim.tiles)
 	{
-		const Plot& p = sim.plots[(size_t)i];
-		if (p.state == PlotState::Tilled) c.opened++;
-		if (!p.planted()) continue;
+		if (!t.field()) continue;
+		c.fields++;
+		c.wild += t.state == FieldState::Overgrown;
+		c.opened += t.state == FieldState::Tilled;
+		if (!t.planted()) continue;
 		c.planted++;
-		kinds[(int)p.variety] = true;
-		c.mamie += p.variety == Variety::Mamie;
-		if (p.variety != Variety::Mamie || p.age < 5) { c.young++; c.opened++; }
-		c.grown += p.maturity >= 1;
-		c.weeded += p.weeds < 0.3f;
-		c.weedy += p.weeds > 0.5f;
-		c.healthy += p.health > 0.75f && p.weeds < 0.35f;
-		c.dry += growing && p.moisture < 0.22f;
-		c.sick += p.disease > 0.18f;
-		c.ripe += isRipe(p);
-		c.poor += p.fertility < 0.35f;
-		c.pruned += winter && p.pruned;
-		c.unpruned += winter && !p.pruned;
+		kinds[(int)t.variety] = true;
+		c.mamie += t.variety == Variety::Mamie;
+		if (t.age < 5) { c.young++; c.opened++; }
+		c.grown += t.maturity >= 1;
+		c.weeded += t.weeds < 0.3f;
+		c.weedy += t.weeds > 0.5f;
+		c.healthy += t.health > 0.7f && t.weeds < 0.35f;
+		c.dry += growing && t.moisture < 0.22f;
+		c.sick += t.disease > 0.18f;
+		c.ripe += isRipe(t);
+		c.poor += t.fertility < 0.35f;
+		c.pruned += winter && t.pruned && t.age > 0.3f;
+		c.unpruned += winter && !t.pruned;
 	}
 	for (bool k : kinds) c.varieties += k;
 	return c;
@@ -105,10 +104,10 @@ float Story::value(const Sim& sim, const Condition& c) const
 	switch (c.metric)
 	{
 	case Metric::Always: return c.target;
-	case Metric::Day: return (float)sim.day;
+	case Metric::Day: return (float)(sim.day - StartDay);
 	case Metric::Year: return (float)sim.year();
 	case Metric::Season: return (float)sim.season();
-	case Metric::Month: return month(sim) == c.param ? 1.f : 0.f;
+	case Metric::Month: return sim.month() + 1 == c.param && sim.dayOfMonth() > 5 ? 1.f : 0.f;   // the Sim opens the month with its own note
 	case Metric::Money: return sim.money;
 	case Metric::MoneyBelow: return sim.money < c.target ? c.target : 0.f;
 	case Metric::Earned: return sim.earned;
@@ -120,6 +119,7 @@ float Story::value(const Sim& sim, const Condition& c) const
 	case Metric::Harvests: return (float)sim.harvests;
 	case Metric::Pressed: return (float)sim.pressed;
 	case Metric::Bottled: return (float)sim.bottled;
+	case Metric::WinesStarted: return (float)(sim.wines.size() + (size_t)sim.pressed);
 	case Metric::BestQuality: return sim.bestQuality;
 	case Metric::MamieQuality:
 	{
@@ -131,11 +131,19 @@ float Story::value(const Sim& sim, const Condition& c) const
 	case Metric::LoyalClients: return (float)std::count_if(served.begin(), served.end(), [](int n) { return n >= LoyalAt; });
 	case Metric::ClientsServed: return (float)std::count_if(served.begin(), served.end(), [](int n) { return n > 0; });
 	case Metric::Visitors: return (float)sim.visitors;
-	case Metric::Workers: return (float)sim.workers.size() - 1.f;
-	case Metric::Tiles: return (float)sim.ownedTiles();
-	case Metric::Buildings: return (float)std::count(sim.buildings.begin(), sim.buildings.end(), 1);
-	case Metric::HasBuilding: return sim.has((Building)c.param) ? 1.f : 0.f;
+	case Metric::Workers: return (float)sim.crew.people.size() - 1.f;
+	case Metric::PlayerLevel: return (float)sim.level();
+	case Metric::Tiles: return (float)ownedTiles(sim);
+	case Metric::Fields: return (float)census.fields;
+	case Metric::Kinds:
+	{
+		int n = 0;
+		for (int k = (int)Kind::Field + 1; k < (int)Kind::Count; k++) n += sim.has((Kind)k);
+		return (float)n;
+	}
+	case Metric::HasKind: return sim.has((Kind)c.param) ? 1.f : 0.f;
 	case Metric::Level: return (float)sim.level((Upgrade)c.param);
+	case Metric::WildFields: return (float)census.wild;
 	case Metric::WeededPlots: return (float)census.weeded;
 	case Metric::OpenedPlots: return (float)census.opened;
 	case Metric::Planted: return (float)census.planted;
@@ -152,8 +160,8 @@ float Story::value(const Sim& sim, const Condition& c) const
 	case Metric::RipePlots: return (float)census.ripe;
 	case Metric::PoorPlots: return (float)census.poor;
 	case Metric::GrapesWaiting: return (float)sim.grapes.size();
-	case Metric::OldGrapes: return (float)std::count_if(sim.grapes.begin(), sim.grapes.end(), [](const GrapeLot& g) { return g.age > 2; });
-	case Metric::WineReady: return (float)std::count_if(sim.wines.begin(), sim.wines.end(), [](const WineLot& w) { return !w.fermenting && !w.barrel; });
+	case Metric::OldGrapes: return (float)std::count_if(sim.grapes.begin(), sim.grapes.end(), [](const GrapeLot& g) { return g.age > 3; });
+	case Metric::WineReady: return (float)std::count_if(sim.wines.begin(), sim.wines.end(), [](const WineLot& w) { return w.stage == Stage::Ready; });
 	case Metric::BarrelLitres: return sim.barrelUsed();
 	case Metric::TankShare: return sim.tankUsed() / std::fmax(sim.tankCapacity(), 1.f);
 	case Metric::FrostTomorrow: return sim.forecast.size() > 1 && sim.forecast[1] == Weather::Frost ? 1.f : 0.f;
@@ -162,7 +170,7 @@ float Story::value(const Sim& sim, const Condition& c) const
 	case Metric::FrostsSeen: return (float)frosts;
 	case Metric::CompetitionDay: return competitionOpen(sim) ? 1.f : 0.f;
 	case Metric::Entered: return (float)(entered + (entryLot >= 0));
-	case Metric::Medals: return (float)sim.medals;
+	case Metric::Medals: return (float)medals;
 	case Metric::Gold: return (float)gold;
 	case Metric::Wins: return (float)wins;
 	case Metric::Friendship: return (float)friends[(size_t)c.param];
@@ -257,9 +265,8 @@ void Story::advanceQuests(Sim& sim)
 		for (const Objective& o : q.goals) if (o.text && !met(sim, o.when)) all = false;
 		if (!all) continue;
 		done[(size_t)i] = 1;
-		giveMoney(sim, q.money);
-		addReputation(sim, q.reputation);
-		sim.notes.push_back({Tone::Good, std::string("Doel gehaald: ") + q.title, fill(q.done) + " (+" + euros(q.money) + ")"});
+		sim.reward(q.money, q.xp, q.reputation);
+		sim.notes.push_back({Tone::Good, std::string("Doel gehaald: ") + q.title, fill(q.done) + " (+" + euros(q.money) + ", +" + whole(q.xp) + " xp)"});
 		if (q.event) due.push_back({q.event, sim.day + 1});
 		break;                                     // one per step keeps the messages apart
 	}
@@ -319,78 +326,90 @@ Hint Story::hint(const Sim& sim) const
 	for (const Objective& o : quests()[(size_t)open[0]].goals) if (o.text && !met(sim, o.when)) { goal = &o; break; }
 	if (!goal) return {};
 
-	// The plot that fits best: the one with the highest score, or -1.
+	// The field that fits best: the one with the highest score, or -1.
 	auto best = [&](auto score) {
 		int found = -1;
 		float top = 0;
-		for (int i = 0; i < (int)sim.plots.size(); i++)
+		for (int i = 0; i < TileCount; i++)
 		{
-			if (!sim.plotOwned(i)) continue;
-			const float s = score(sim.plots[(size_t)i], i);
-			if (s > top) { top = s; found = i; }
+			if (!sim.tiles[(size_t)i].field()) continue;
+			const float s = score(sim.tiles[(size_t)i]) + (sim.jobForTile(i) ? 0.01f : 0.f);
+			if (s > 0.02f && s > top) { top = s; found = i; }
 		}
 		return found; };
-	auto nearness = [&](int plot) { float x, y; Sim::plotCentre(plot, x, y); return 1000.f - std::hypot(x - 30.f, y); };
-	auto busy = [&](int plot, const char* text) { return Hint{sim.jobForPlot(plot) ? "Er wordt aan gewerkt. Je kunt de tijd sneller zetten." : text, Focus::Plot, plot}; };
+	auto on = [&](int tile, const char* text) { return Hint{sim.jobForTile(tile) ? "Er wordt aan gewerkt. Je kunt de tijd sneller zetten." : text, Focus::Field, tile}; };
 	auto ground = [&]() {
-		int p = best([&](const Plot& q, int i) { return q.state == PlotState::Cleared ? nearness(i) : 0.f; });
-		if (p >= 0) return busy(p, "Dit veld is geruimd. Klik erop en kies Ploegen.");
-		p = best([&](const Plot& q, int i) { return q.state == PlotState::Overgrown ? nearness(i) + (sim.jobForPlot(i) ? 1000.f : 0.f) : 0.f; });
-		return p >= 0 ? busy(p, "Klik op dit verwilderde veld en kies Ruimen.") : Hint{"Koop een tile om nieuwe grond te krijgen.", Focus::Land, -1}; };
+		int t = best([](const Tile& f) { return f.state == FieldState::Cleared ? 1.f : 0.f; });
+		if (t >= 0) return on(t, "Dit veld is geruimd. Klik erop om te ploegen.");
+		t = best([](const Tile& f) { return f.state == FieldState::Overgrown ? 1.f : 0.f; });
+		return t >= 0 ? on(t, "Klik op dit verwilderde veld om het te ruimen.") : Hint{"Leg een nieuwe wijngaard naast je domein.", Focus::Land, -1}; };
 	auto harvest = [&]() -> Hint {
-		const int p = best([](const Plot& q, int) { return q.planted() && !q.harvested ? q.ripeness * (q.maturity > 0.12f ? 1.f : 0.1f) + 0.001f : 0.f; });
-		if (p < 0 || sim.dayOfYear() < 14) return {std::string("Het is ") + monthName(month(sim)) + ". De druiven zijn pas in september of oktober rijp. Houd de velden tot die tijd vochtig en vrij van onkruid.", Focus::Plot, p};
-		const Plot& q = sim.plots[(size_t)p];
-		return isRipe(q) ? busy(p, "Deze druiven zijn rijp. Klik op het veld en kies Oogsten.") : Hint{"De druiven zijn voor " + whole(std::fmin(q.ripeness, 1.f) * 100.f) + "% rijp. Wacht tot ze in " + monthName(harvestMonth(q.variety)) + " op hun best zijn.", Focus::Plot, p}; };
+		const int t = best([](const Tile& f) { return f.planted() && !f.harvested && f.maturity > 0.12f ? 0.1f + f.ripeness : 0.f; });
+		if (t < 0) return {"Je stokken geven dit jaar geen druiven meer. Volgend jaar in september kun je weer plukken.", Focus::None, -1};
+		const Tile& f = sim.tiles[(size_t)t];
+		if (isRipe(f)) return on(t, "Deze druiven zijn rijp. Klik op het veld om te plukken.");
+		const int day = info(f.variety).ripeDay;
+		return {std::string("Het is ") + monthName(sim.month()) + ". " + info(f.variety).name + " is rijp rond " + whole((float)(day % MonthDays + 1)) + " " + monthName(day / MonthDays) + ". Houd het veld tot die tijd vochtig en vrij van onkruid.", Focus::Field, t}; };
+	auto winery = [&]() -> Hint {
+		if (!sim.grapes.empty()) return {"Klik op het huis om naar binnen te gaan, en begin met wijn maken.", Focus::Winery, -1};
+		for (const WineLot& w : sim.wines) if (w.stage == Stage::ToPress) return {"De wijn is klaar met gisten. Klik op het huis en pers de schillen eruit.", Focus::Winery, -1};
+		for (const WineLot& w : sim.wines) if (w.stage == Stage::Ready || w.stage == Stage::Barrel) return {"De wijn is klaar. Klik op het huis en kies Bottelen.", Focus::Winery, -1};
+		for (const WineLot& w : sim.wines) return {std::string(w.stage == Stage::Resting ? "De wijn komt tot rust. Nog ongeveer " : "De wijn gist. Nog ongeveer ") + whole(std::fmax(1.f, sim.stageDays(w) - w.days)) + " dagen.", Focus::Winery, -1};
+		return harvest(); };
 
 	switch (goal->when.metric)
 	{
-	case Metric::WeededPlots:
-	{
-		const int p = best([&](const Plot& q, int i) { return q.planted() ? nearness(i) + (sim.jobForPlot(i) ? 1000.f : 0.f) : 0.f; });
-		return busy(p, "Klik op dit veld met oude stokken en kies Wieden.");
-	}
+	case Metric::WeededPlots: return on(best([](const Tile& f) { return f.planted() ? 0.1f + f.weeds : 0.f; }), "Klik op dit veld met oude stokken om te wieden.");
 	case Metric::BottlesSold:
 		if (bottleStock(sim)) return {"Open de markt en verkoop een paar flessen.", Focus::Market, -1};
-		break;
+		return winery();
 	case Metric::OpenedPlots: return ground();
 	case Metric::NewVines:
 	{
-		const int p = best([&](const Plot& q, int i) { return q.state == PlotState::Tilled ? nearness(i) : 0.f; });
-		if (p < 0) return ground();
-		if (sim.season() == 3) return {"De grond is te koud om te planten. Vanaf maart kan het weer.", Focus::None, -1};
-		if (sim.money < sim.seedPrice(Variety::Merlot, false) && !sim.jobForPlot(p)) return {"Je hebt te weinig geld voor zaad. Verkoop flessen op de markt.", Focus::Market, -1};
-		return busy(p, "Klik op het geploegde veld en kies Planten. Zaad is goedkoop, een stek geeft eerder druiven.");
+		const int t = best([](const Tile& f) { return f.state == FieldState::Tilled ? 1.f : 0.f; });
+		if (t < 0) return ground();
+		if (sim.jobForTile(t)) return on(t, "");
+		if (!sim.inSeason(Task::Plant)) return {"Planten kan van maart tot en met mei. In november kun je stekken planten.", Focus::Field, t};
+		if (sim.money < sim.seedPrice(Variety::Merlot, false)) return {"Je hebt te weinig geld voor zaad. Verkoop flessen op de markt.", Focus::Market, -1};
+		return on(t, "Klik op het geploegde veld en kies een druif. Zaad is goedkoop, een stek geeft eerder druiven.");
 	}
 	case Metric::HealthyPlots:
 	{
-		int p = best([](const Plot& q, int) { return q.planted() && q.weeds >= 0.35f ? q.weeds : 0.f; });
-		if (p >= 0) return busy(p, "Hier staat te veel onkruid. Klik op het veld en kies Wieden.");
-		p = best([](const Plot& q, int) { return q.planted() && q.moisture < 0.3f ? 1.f - q.moisture : 0.f; });
-		if (p >= 0 && sim.season() != 3) return busy(p, "Deze grond is droog. Klik op het veld en kies Water geven.");
-		p = best([](const Plot& q, int) { return q.planted() && q.disease > 0.1f ? q.disease : 0.f; });
-		if (p >= 0) return busy(p, "Deze stokken zijn ziek. Klik op het veld en kies Spuiten.");
-		if (census.planted < 3) return ground();
-		return {"Je stokken knappen op. Houd ze een paar dagen schoon en vochtig.", Focus::None, -1};
+		int t = best([](const Tile& f) { return f.planted() && f.weeds >= 0.3f ? f.weeds : 0.f; });
+		if (t >= 0) return on(t, "Hier staat te veel onkruid. Klik op het veld om te wieden.");
+		t = best([](const Tile& f) { return f.planted() && f.moisture < 0.3f ? 1.f - f.moisture : 0.f; });
+		if (t >= 0) return on(t, "Deze grond is droog. Klik op het veld en geef water.");
+		t = best([](const Tile& f) { return f.planted() && f.disease > 0.1f ? f.disease : 0.f; });
+		if (t >= 0) return on(t, "Deze stokken zijn ziek. Klik op het veld en kies Spuiten.");
+		if (census.planted < (int)goal->when.target) return {"Plant nog een veld. Dat kan van maart tot en met mei.", Focus::Field, -1};
+		return {"Je stokken knappen op. Houd ze een paar weken schoon en vochtig.", Focus::None, -1};
 	}
 	case Metric::Harvests: return harvest();
-	case Metric::Pressed:
-		if (!sim.grapes.empty()) return {"Klik op het huis om naar binnen te gaan, en laat je druiven persen.", Focus::Cellar, -1};
-		return harvest();
-	case Metric::Bottled:
-		if (sim.money < 1 && !sim.wines.empty()) return {"Je hebt geld nodig voor flessen en kurken. Verkoop iets op de markt of leen een klein bedrag bij de bank.", Focus::Market, -1};
-		for (const WineLot& w : sim.wines) if (!w.fermenting) return {"De wijn is klaar met gisten. Klik op het huis en kies Bottelen.", Focus::Cellar, -1};
-		if (!sim.wines.empty()) return {"De wijn gist nog ongeveer " + whole(std::fmax(1.f, 5.f - sim.wines[0].days)) + " dagen.", Focus::Cellar, -1};
-		if (!sim.grapes.empty()) return {"Klik op het huis om naar binnen te gaan, en laat je druiven persen.", Focus::Cellar, -1};
-		return harvest();
+	case Metric::WinesStarted: case Metric::Pressed: case Metric::Bottled: return winery();
 	case Metric::ContractsDone:
 		for (const Contract& c : sim.contracts) if (c.accepted) return {"Je hebt een bestelling aangenomen van " + c.client + ". Lever binnen " + whole((float)c.daysLeft) + " dagen.", Focus::Orders, -1};
 		return {"Bekijk de bestellingen en neem er een aan die bij je wijn past.", Focus::Orders, -1};
 	case Metric::WinterPruned:
-		if (sim.dayOfYear() < 39) return {"Snoeien kan vanaf december, als de stokken slapen.", Focus::None, -1};
-		return busy(best([&](const Plot& q, int i) { return q.planted() && !q.pruned ? nearness(i) : 0.f; }), "Klik op een kaal veld en kies Snoeien.");
+	{
+		if (!sim.inSeason(Task::Prune)) return {"Snoeien kan van december tot half maart, als de stokken slapen.", Focus::None, -1};
+		const int t = best([](const Tile& f) { return f.planted() && !f.pruned ? 1.f : 0.f; });
+		return t >= 0 ? on(t, "Klik op dit kale veld om te snoeien.") : Hint{"Alle stokken zijn gesnoeid. Plant in het voorjaar meer velden.", Focus::None, -1};
+	}
+	case Metric::PlayerLevel: return {"Bereik level " + whole(goal->when.target) + ". Je bent nu level " + whole((float)sim.level()) + ". Met werken, verkopen en doelen krijg je ervaring.", Focus::None, -1};
+	case Metric::HasKind:
+	{
+		const KindInfo& k = info((Kind)goal->when.param);
+		if (!sim.unlocked((Kind)goal->when.param)) return {std::string(k.name) + " komt vrij op level " + whole((float)k.level) + ". Je bent nu level " + whole((float)sim.level()) + ".", Focus::Land, -1};
+		return {std::string(goal->text) + " op een vrije tile naast je domein.", Focus::Land, -1};
+	}
+	case Metric::Level:
+	{
+		const Upgrade u = (Upgrade)goal->when.param;
+		if (sim.level(u) < info(u).maxLevel && sim.level() < info(u).unlock[sim.level(u)]) return {std::string(info(u).levels[sim.level(u) + 1]) + " komt vrij op level " + whole((float)info(u).unlock[sim.level(u)]) + ". Je bent nu level " + whole((float)sim.level()) + ".", goal->focus, -1};
+		break;
+	}
 	case Metric::Entered:
-		if (!competitionOpen(sim)) return {"De inschrijving voor de wedstrijd opent in december. Bewaar drie flessen van je beste wijn.", Focus::Cellar, -1};
+		if (!competitionOpen(sim)) return {"De inschrijving voor de wedstrijd opent in december. Bewaar drie flessen van je beste wijn.", Focus::Winery, -1};
 		break;
 	default: break;
 	}
@@ -411,20 +430,23 @@ void Story::newDay(Sim& sim)
 {
 	const int before = today;
 	today = sim.day;
-	storms += sim.forecast[0] == Weather::Storm;
-	frosts += sim.forecast[0] == Weather::Frost;
+	if (today % WeatherDays == 0)
+	{
+		storms += sim.forecast[0] == Weather::Storm;
+		frosts += sim.forecast[0] == Weather::Frost;
+	}
 	for (const BottleLot& b : sim.bottles) if (b.variety == Variety::Mamie && b.id > mamieFrom) mamieQuality = std::fmax(mamieQuality, b.quality);
 
 	if (sim.dayOfYear() == CompetitionDay) runCompetition(sim);
 	if (today / YearDays != before / YearDays) closeYear(sim);
 
 	// Regulars order again by themselves.
-	if (today % 6 == 0)
+	if (today % 45 == 0)
 	{
 		std::vector<int> ready;
 		for (int i = 0; i < (int)clients().size(); i++)
 			if (loyal(i) && std::none_of(sim.contracts.begin(), sim.contracts.end(), [&](const Contract& c) { return c.client == clients()[(size_t)i].name; })) ready.push_back(i);
-		if (!ready.empty() && sim.contracts.size() < 7) specialOrder(sim, clients()[(size_t)ready[(size_t)pick((int)ready.size())]].name, 1.15f, 18);
+		if (!ready.empty() && sim.contracts.size() < 7) specialOrder(sim, clients()[(size_t)ready[(size_t)pick((int)ready.size())]].name, 1.15f, 150);
 	}
 
 	if (current.open())
@@ -491,7 +513,7 @@ void Story::watchContracts(Sim& sim)
 			{
 				post(sim, MailKind::Post, from, std::string(c.name) + " is nu een vaste klant", std::string(c.loyal) + "\n\n" + c.contact);
 				addReputation(sim, 2);
-				specialOrder(sim, c.name, 1.25f, 24);
+				specialOrder(sim, c.name, 1.25f, 180);
 			}
 		}
 		else
@@ -512,7 +534,7 @@ void Story::specialOrder(Sim& sim, const std::string& client, float factor, int 
 	c.client = client;
 	// A quality that this estate has shown it can reach.
 	c.minQuality = (int)std::fmin(92.f, std::fmax(45.f, std::fmin(sim.bestQuality - 5.f, 48.f + sim.reputation * 0.35f)));
-	c.count = std::max(6, (int)((1.5f + sim.reputation / 14.f + (float)sim.ownedTiles() * 0.12f) * random(0.9f, 1.5f)) * 6);
+	c.count = std::max(6, (int)((1.5f + sim.reputation / 14.f + (float)sim.level() * 0.1f) * random(0.9f, 1.5f)) * 6);
 	c.daysLeft = days;
 	c.pricePer = std::round(11.f * 0.32f * std::exp(0.0225f * ((float)c.minQuality - 10.f)) * 1.5f * factor * (1.f + sim.reputation / 220.f) * 10.f) / 10.f;
 	sim.contracts.push_back(c);
@@ -522,7 +544,7 @@ void Story::specialOrder(Sim& sim, const std::string& client, float factor, int 
 
 // ---------------------------------------------------------------- competition
 
-bool Story::competitionOpen(const Sim& sim) const { return sim.dayOfYear() >= AnnounceDay && sim.dayOfYear() < CompetitionDay; }
+bool Story::competitionOpen(const Sim& sim) const { return sim.dayOfYear() >= AnnounceDay || (sim.dayOfYear() < CompetitionDay && sim.year() > 1); }
 
 std::string Story::enterCompetition(const Sim& sim, int lot)
 {
@@ -547,7 +569,7 @@ void Story::runCompetition(Sim& sim)
 	CompetitionResult r;
 	r.year = sim.year();
 	for (const RivalInfo& v : rivals())
-		r.ranking.push_back({v.estate, v.wine, std::fmin(98.f, v.score + v.growth * (float)std::min(r.year - 1, 12) + random(-v.spread, v.spread)), false});
+		r.ranking.push_back({v.estate, v.wine, std::fmin(98.f, v.score + v.growth * (float)std::min(r.year - 2, 12) + random(-v.spread, v.spread)), false});
 	float score = 0;
 	if (wine)
 	{
@@ -562,11 +584,11 @@ void Story::runCompetition(Sim& sim)
 		for (size_t i = 0; i < r.ranking.size(); i++) if (r.ranking[i].own) r.place = (int)i + 1;
 		r.medal = score >= 91 ? 3 : score >= 83 ? 2 : score >= 75 ? 1 : 0;
 		static const float prizes[] = {0, 400, 1000, 2500}, fame[] = {0, 5, 9, 15};
-		static const char* medals[] = {"geen medaille", "brons", "zilver", "goud"};
+		static const char* names[] = {"geen medaille", "brons", "zilver", "goud"};
 		r.prize = prizes[r.medal] + (r.place == 1 ? 1500.f : 0.f);
 		addReputation(sim, fame[r.medal] + (r.place == 1 ? 4.f : 0.f));
 		giveMoney(sim, r.prize);
-		if (r.medal) sim.medals++;
+		medals += r.medal > 0;
 		gold += r.medal == 3;
 		wins += r.place == 1;
 		befriend(Person::Bernard, r.place == 1 ? 6 : 1);
@@ -576,7 +598,7 @@ void Story::runCompetition(Sim& sim)
 			: score >= 60 ? "'Drinkbaar. Dat bedoelen wij vriendelijk.'" : "'De jury heeft het glas leeggemaakt. In de plantenbak.'";
 		wine->count -= 3;
 		if (wine->count <= 0) sim.bottles.erase(sim.bottles.begin() + (wine - sim.bottles.data()));
-		std::string text = "Plaats " + whole((float)r.place) + " van " + whole((float)r.ranking.size()) + " met " + whole(score) + " punten: " + medals[r.medal] + ".";
+		std::string text = "Plaats " + whole((float)r.place) + " van " + whole((float)r.ranking.size()) + " met " + whole(score) + " punten: " + names[r.medal] + ".";
 		if (r.prize > 0) text += " Je wint " + euros(r.prize) + ".";
 		text += "\n\nDe jury schrijft: " + r.jury;
 		if (r.place == 1) text += "\n\nBernard Lacroix komt je hand schudden. Hij houdt hem net iets langer vast dan nodig.";
@@ -589,12 +611,6 @@ void Story::runCompetition(Sim& sim)
 }
 
 // ---------------------------------------------------------------- events
-
-const char* Story::monthName(int m)
-{
-	static const char* names[] = {"januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"};
-	return names[(m + 11) % 12];
-}
 
 void Story::befriend(Person p, int amount) { int& f = friends[(size_t)p]; f = std::min(100, std::max(0, f + amount)); }
 
@@ -622,9 +638,9 @@ void Story::startEvent(Sim& sim, int e)
 {
 	current = {};
 	current.event = e;
-	current.daysLeft = 3;
+	current.daysLeft = 20;
 	current.scale = std::fmin(12.f, 1.f + sim.earned / 12000.f);
-	if (sim.workers.size() > 1) current.worker = sim.workers[(size_t)(1 + pick((int)sim.workers.size() - 1))].name;
+	if (sim.crew.people.size() > 1) current.worker = sim.crew.people[(size_t)(1 + pick((int)sim.crew.people.size() - 1))].name;
 	lastRun[(size_t)e] = today;
 }
 
@@ -654,6 +670,7 @@ std::string Story::choose(Sim& sim, int c)
 	const std::string why = canChoose(sim, c);
 	if (!why.empty()) return why;
 	answered++;
+	sim.addXp(EventXp);
 	resolve(sim, c);
 	return "";
 }
@@ -687,22 +704,22 @@ void Story::resolve(Sim& sim, int c)
 	if (!results.empty()) { results[0] = (char)std::toupper((unsigned char)results[0]); results = "\n\n" + results + "."; }
 	post(sim, MailKind::Result, e.from, e.title, out.text + results);
 	current = {};
-	nextEventDay = today + 4 + pick(4);
+	nextEventDay = today + 28 + pick(22);
 }
 
 std::string Story::apply(Sim& sim, const Effect& e)
 {
 	// The fields that an effect touches: param of them at random, or all of them.
 	std::vector<size_t> fields;
-	auto choose = [&](PlotState state) {
-		for (size_t i = 0; i < sim.plots.size(); i++) if (sim.plotOwned((int)i) && sim.plots[i].state == state && (state == PlotState::Planted || !sim.jobForPlot((int)i))) fields.push_back(i);
-		const size_t want = state == PlotState::Planted ? (size_t)e.param : (size_t)e.amount;
+	auto choose = [&](FieldState state) {
+		for (size_t i = 0; i < sim.tiles.size(); i++) if (sim.tiles[i].field() && sim.tiles[i].state == state && (state == FieldState::Planted || !sim.jobForTile((int)i))) fields.push_back(i);
+		const size_t want = state == FieldState::Planted ? (size_t)e.param : (size_t)e.amount;
 		if (want) while (fields.size() > want) fields.erase(fields.begin() + pick((int)fields.size())); };
-	auto change = [&](float Plot::* what, const char* more, const char* less) -> std::string {
-		choose(PlotState::Planted);
+	auto change = [&](float Tile::* what, const char* more, const char* less) -> std::string {
+		choose(FieldState::Planted);
 		if (fields.empty()) return "";
-		for (size_t i : fields) sim.plots[i].*what = clampUnit(sim.plots[i].*what + e.amount);
-		sim.plotRevision++;
+		for (size_t i : fields) sim.tiles[i].*what = clampUnit(sim.tiles[i].*what + e.amount);
+		sim.revision++;
 		return std::string(e.amount > 0 ? more : less) + " op " + (fields.size() == 1 ? "één veld" : whole((float)fields.size()) + " velden"); };
 
 	switch (e.what)
@@ -718,15 +735,15 @@ std::string Story::apply(Sim& sim, const Effect& e)
 	case Do::Friendship:
 		befriend((Person)e.param, (int)e.amount);
 		return std::string(info((Person)e.param).name) + (e.amount > 0 ? " waardeert dit" : " is teleurgesteld");
-	case Do::Weeds: return change(&Plot::weeds, "meer onkruid", "minder onkruid");
-	case Do::Disease: return change(&Plot::disease, "meer ziekte", "minder ziekte");
-	case Do::Moisture: return change(&Plot::moisture, "vochtiger grond", "drogere grond");
-	case Do::Fertility: return change(&Plot::fertility, "rijkere grond", "armere grond");
-	case Do::Health: return change(&Plot::health, "gezondere stokken", "zwakkere stokken");
+	case Do::Weeds: return change(&Tile::weeds, "meer onkruid", "minder onkruid");
+	case Do::Disease: return change(&Tile::disease, "meer ziekte", "minder ziekte");
+	case Do::Moisture: return change(&Tile::moisture, "vochtiger grond", "drogere grond");
+	case Do::Fertility: return change(&Tile::fertility, "rijkere grond", "armere grond");
+	case Do::Health: return change(&Tile::health, "gezondere stokken", "zwakkere stokken");
 	case Do::Crop:
-		choose(PlotState::Planted);
+		choose(FieldState::Planted);
 		if (fields.empty()) return "";
-		for (size_t i : fields) sim.plots[i].crop = std::fmin(1.15f, sim.plots[i].crop * e.amount);
+		for (size_t i : fields) sim.tiles[i].crop = std::fmin(1.15f, sim.tiles[i].crop * e.amount);
 		return std::string(e.amount > 1 ? "meer druiven" : "minder druiven") + " op " + (fields.size() == 1 ? "één veld" : whole((float)fields.size()) + " velden");
 	case Do::Demand:
 		for (int v = 0; v < (int)sim.demand.size(); v++) if (e.param < 0 || e.param == v) sim.demand[(size_t)v] = std::fmin(1.6f, std::fmax(0.25f, sim.demand[(size_t)v] + e.amount));
@@ -738,21 +755,22 @@ std::string Story::apply(Sim& sim, const Effect& e)
 		return n > 0 ? "je verliest " + whole((float)n) + (n == 1 ? " fles" : " flessen") : "";
 	}
 	case Do::Skill:
-		if (sim.workers.size() < 2) return "";
-		for (Worker& w : sim.workers) if (!w.self) w.skill = std::fmin(2.f, std::fmax(0.5f, w.skill + e.amount));
+		if (sim.crew.people.size() < 2) return "";
+		for (size_t i = 1; i < sim.crew.people.size(); i++) if (Hired& w = sim.crew.people[i]; true) w.skill = std::fmin(2.f, std::fmax(0.5f, w.skill + e.amount));
 		return e.amount > 0 ? "je mensen werken beter" : "je mensen werken minder goed";
 	case Do::ClearPlots:
-		choose(PlotState::Overgrown);
+		choose(FieldState::Overgrown);
 		if (fields.empty()) return "";
-		for (size_t i : fields) { sim.plots[i].state = PlotState::Cleared; sim.plots[i].weeds = 0.25f; }
-		sim.plotRevision++;
+		for (size_t i : fields) { sim.tiles[i].state = FieldState::Cleared; sim.tiles[i].weeds = 0.25f; }
+		sim.revision++;
 		return fields.size() == 1 ? "één veld is geruimd" : whole((float)fields.size()) + " velden zijn geruimd";
+	case Do::Xp: sim.addXp(e.amount); return "+" + whole(e.amount) + " ervaring";
 	case Do::SpecialOrder:
 	{
 		// The most demanding tables of the region, except when they already wait for an order.
 		static const char* best[] = {"Sommelier A. Renard", "Château-hotel Montclair", "Le Petit Bouchon", "Restaurant La Treille"};
 		const std::string client = best[pick(4)];
-		specialOrder(sim, client, e.amount, 26);
+		specialOrder(sim, client, e.amount, 240);
 		return "nieuwe bestelling van " + client;
 	}
 	}
@@ -784,10 +802,10 @@ static std::string exact(double v) { char b[40]; std::snprintf(b, sizeof b, "%.9
 
 std::string Story::save() const
 {
-	std::string out = "STORY1\n";
+	std::string out = "STORY2\n";
 	auto line = [&](const char* word, std::initializer_list<std::string> fields) { out += word; for (const std::string& f : fields) out += "\t" + escapeField(f); out += "\n"; };
 	auto n = [](double v) { return exact(v); };
-	line("state", {n(rng), n(nextMail), n(nextId), n(today), n(nextEventDay), n(answered), n(entered), n(gold), n(wins), n(storms), n(frosts), n(entryLot), n(contractsSeen), n(mamieQuality), n(mamieFrom)});
+	line("state", {n(rng), n(nextMail), n(nextId), n(today), n(nextEventDay), n(answered), n(entered), n(gold), n(wins), n(storms), n(frosts), n(entryLot), n(contractsSeen), n(mamieQuality), n(mamieFrom), n(medals)});
 	line("domain", {domain});
 	auto year = [&](const char* word, const YearReport& r) { line(word, {n(r.year), n(r.earned), n(r.bestQuality), n(r.bottlesSold), n(r.contracts), n(r.visitors)}); };
 	year("yearstart", yearStart);
@@ -814,7 +832,7 @@ std::string Story::save() const
 
 bool Story::load(const std::string& text)
 {
-	if (text.compare(0, 7, "STORY1\n") != 0) return false;
+	if (text.compare(0, 7, "STORY2\n") != 0) return false;
 	Story s(1);
 	bool ended = false;
 	for (size_t at = 7; at < text.size() && !ended;)
@@ -840,7 +858,7 @@ bool Story::load(const std::string& text)
 			s.rng = val(1) >= 1 ? (uint32_t)val(1) : 1u;
 			int* fields[] = {&s.nextMail, &s.nextId, &s.today, &s.nextEventDay, &s.answered, &s.entered, &s.gold, &s.wins, &s.storms, &s.frosts, &s.entryLot, &s.contractsSeen};
 			for (size_t i = 0; i < 12; i++) *fields[i] = num32(i + 2);
-			s.mamieQuality = (float)val(14); s.mamieFrom = num32(15);
+			s.mamieQuality = (float)val(14); s.mamieFrom = num32(15); s.medals = num32(16);
 		}
 		else if (word == "domain") s.domain = str(1);
 		else if (word == "yearstart") s.yearStart = report();
