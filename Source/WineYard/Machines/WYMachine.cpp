@@ -49,7 +49,7 @@ FName UWYMachineComponent::TractorForLevel(int32 Level)
 void UWYMachineComponent::Clear()
 {
 	for (int32 i = Parts.Num() - 1; i >= 0; --i)
-		if (Parts[i]) Parts[i]->DestroyComponent();
+		if (IsValid(Parts[i])) Parts[i]->DestroyComponent();
 	Parts.Reset();
 	Turn.Reset();
 	Def = INDEX_NONE;
@@ -65,6 +65,9 @@ void UWYMachineComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 bool UWYMachineComponent::Build(FName Machine)
 {
 	Clear();
+	if (Machine.IsNone()) return false;
+	if (Machine == FName(TEXT("PloughOld")) || Machine == FName(TEXT("Cultivator"))) Machine = FName(TEXT("Plough"));
+	if (Machine == FName(TEXT("MistSprayer"))) Machine = FName(TEXT("Sprayer"));
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Machines); ++i)
 		if (Machine == FName(Machines[i].Name)) Def = i;
 	if (Def == INDEX_NONE)
@@ -123,7 +126,7 @@ void UWYMachineComponent::ResetMovement()
 
 void UWYMachineComponent::Couple(UWYMachineComponent* NewImplement)
 {
-	if (Implement && Implement != NewImplement) Implement->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+	if (IsValid(Implement) && Implement != NewImplement) Implement->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 	Implement = NewImplement;
 	TrailYaw = 0.f;
 	if (!Implement) return;
@@ -131,6 +134,12 @@ void UWYMachineComponent::Couple(UWYMachineComponent* NewImplement)
 	Implement->SetWorking(bWorking);
 	LastHitch = GetMachineSocket(TEXT("Hitch")).GetLocation();
 	PlaceImplement();
+}
+
+void UWYMachineComponent::Drive(float Speed, float SteerDegrees)
+{
+	bDriven = true;
+	if (FMath::Abs(Speed) > 0.01f) WantedSteer = SteerDegrees;       // standing still, the wheels stay as they were
 }
 
 void UWYMachineComponent::SetWorking(bool bNewWorking)
@@ -182,6 +191,7 @@ void UWYMachineComponent::PlaceImplement()
 void UWYMachineComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (!IsValid(Implement)) Implement = nullptr;                    // somebody destroyed it without uncoupling
 	if (Def == INDEX_NONE || DeltaTime <= 0.f) return;
 
 	const FTransform& Here = GetComponentTransform();
@@ -202,14 +212,19 @@ void UWYMachineComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	LastLocation = Here.GetLocation();
 	LastYaw = Yaw;
 
-	if (WheelBase > 0.f && FMath::Abs(Rolled) > 0.0005f)
+	if (bDriven)
+	{
+		Steer = FMath::FInterpTo(Steer, FMath::Clamp(WantedSteer, -40.f, 40.f), DeltaTime, 8.f);
+	}
+	else if (WheelBase > 0.f && FMath::Abs(Rolled) > 0.0005f)
 	{
 		const float Wanted = FMath::RadiansToDegrees(FMath::Atan(WheelBase * FMath::DegreesToRadians(Turned) / Rolled));
 		Steer = FMath::FInterpTo(Steer, FMath::Clamp(Wanted, -40.f, 40.f), DeltaTime, 8.f);
 	}
 	Power = FMath::FInterpTo(Power, bWorking ? 1.f : 0.f, DeltaTime, 2.5f);
 	const bool bPulls = Implement && Implement->TrailLength > 0.f;      // a drawbar stays low
-	Lift = FMath::FInterpTo(Lift, bWorking || bPulls ? 0.f : 1.f, DeltaTime, 3.f);
+	const float Raised = Implement && Implement->WantedLift >= 0.f ? Implement->WantedLift : bWorking ? 0.f : 1.f;
+	Lift = FMath::FInterpTo(Lift, bPulls ? 0.f : Raised, DeltaTime, 3.f);
 	Tip = FMath::FInterpConstantTo(Tip, WantedTip, DeltaTime, 0.45f);
 	Clock += DeltaTime;
 

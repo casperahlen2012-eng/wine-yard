@@ -17,6 +17,8 @@ Tractor->Couple(Trailer);        // follows behind, swings in corners
 Tractor->SetWorking(true);       // fan, rotor, disc; mounted tools go down
 Tractor->SetLoad(0.6f);          // grapes in the trailer
 Tractor->SetTip(1.f);            // tips and opens the tailgate
+Tractor->Drive(Speed, Degrees);  // optional: steer the front wheels yourself
+Plough->SetLift(0.f);            // optional, on the implement: 0 in the ground, 1 up for the road
 ```
 
 Machines: TractorOldWreck, TractorOld, TractorModern, TractorRobot, Harvester; implements Plough, Mulcher, Spreader, Sprayer,
