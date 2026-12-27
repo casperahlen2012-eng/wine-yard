@@ -98,9 +98,9 @@ def walk_tired(t):
     return swing_arms(p, c, 13, 16, 7)
 
 
-@clip("Run", 20 / 30, speed=3.2)
+@clip("Run", 20 / 30, speed=3.6)
 def run(t):
-    p, c = gait(t, 20 / 30, 3.2, lean=13, hips_yaw=7, bounce=-.034, drop=.070, lift=.20, heel=6, toe_off=62, stance=.36, wide=.055, forward=.42)
+    p, c = gait(t, 20 / 30, 3.6, lean=13, hips_yaw=7, bounce=-.034, drop=.070, lift=.20, heel=6, toe_off=62, stance=.36, wide=.055, forward=.42)
     for s, k in (("l", -c), ("r", c)):
         p.arm(s, swing=6 + 38 * k, bend=84 + 14 * k, out=12)
         p.grip[s] = .55
@@ -138,7 +138,7 @@ def walk_tool(t):
     p, c = gait(t, 32 / 30, 1.3)
     swing_arms(p, c, 22, 22, side="l")
     # the handle rests on the right shoulder, working end behind
-    p.hold("r", (.20, -.205, 1.06 + .8 * (p.move[2] + .03)), (.55, .02, -.62), (.45, 0, .5), (-.3, -.35, -.9))
+    p.hold("r", (.24, -.33, 1.02 + .8 * (p.move[2] + .03)), (.60, .06, -.56), (.45, 0, .5), (-.3, -.6, -.9))
     return p
 
 
@@ -194,7 +194,7 @@ def talk(t):
 def taste_wine(t):
     p = swing_pose(t)
     # swirl, smell, sip, lower
-    at = keys(t, (0, (.30, -.13, 1.10)), (.30, (.30, -.13, 1.12)), (.40, (.165, -.03, 1.335)), (.52, (.165, -.03, 1.335)), (.60, (.155, -.02, 1.36)), (.70, (.155, -.02, 1.36)), (.84, (.30, -.13, 1.10)))
+    at = keys(t, (0, (.30, -.13, 1.10)), (.30, (.30, -.13, 1.12)), (.40, (.37, -.05, 1.44)), (.52, (.37, -.05, 1.44)), (.60, (.355, -.03, 1.48)), (.70, (.355, -.03, 1.48)), (.84, (.30, -.13, 1.10)))
     tip = float(keys(t, (0, 0), (.40, 0), (.44, 28), (.52, 28), (.60, 58), (.68, 62), (.80, 0)))
     s = float(keys(t, (0, 0), (.06, 1), (.24, 1), (.32, 0)))
     at = at + s * .018 * np.array([np.cos(TAU * t * 12), np.sin(TAU * t * 12), 0])
@@ -209,7 +209,7 @@ def wave_clip(t):
     u = float(keys(t, (0, 0), (.24, 1), (.76, 1), (1, 0), loop=False))
     k = np.sin(TAU * t * 4.2) * u
     p.arm("r", swing=4 + 20 * u, bend=18, out=9)
-    low, high = np.array([.08, -.24, .80]), np.array([.22, -.36 - .09 * k, 1.60])
+    low, high = np.array([.08, -.24, .80]), np.array([.20, -.44 - .09 * k, 1.60])
     mid = np.array([.42, -.38, 1.15]) * np.sin(np.pi * u) * .35
     p.hold("r", low + (high - low) * u + mid, (1 - u) * np.array([.95, .3, 0]) + u * unit([.05, 1, .15 * k]), (1 - u) * np.array([.2, 0, -1]) + u * unit([.05, -.30 * k, 1]), (-.25, -.9, -.5), grip=.12)
     p.look(down=-5 * u, turn=-8 * u)
@@ -225,7 +225,7 @@ def cheer(t):
     for s, k in (("l", 1), ("r", -1)):
         p.foot(s, x=0, y=k * .12, lift=jump * .8, pitch=min(48, jump * 420))
         z = 1.62 + .22 * np.sin(TAU * t) + jump
-        p.hold(s, (.16, k * (.34 + .05 * np.cos(TAU * t)), z), (.95, -k * .3, 0), (0, k * .12, 1), (-.2, k * .9, -.3), grip=.95)
+        p.hold(s, (.16, k * (.42 + .05 * np.cos(TAU * t)), z), (.95, -k * .3, 0), (0, k * .12, 1), (-.2, k * .9, -.3), grip=.95)
     p.spine(lean=-5 + dip * 160)
     p.look(down=-14)
     return p
@@ -236,7 +236,7 @@ def wipe(t):
     p = swing_pose(t)
     u = float(keys(t, (0, 0), (.28, 1), (.68, 1), (1, 0), loop=False))
     y = float(keys(t, (.26, -.10), (.60, .10), loop=False))
-    low, high = np.array([.08, -.24, .80]), np.array([.185, y, 1.565])
+    low, high = np.array([.08, -.24, .80]), np.array([.33, y, 1.66])
     p.hold("r", low + (high - low) * u + np.array([.20, -.10, 0]) * np.sin(np.pi * u), (1 - u) * np.array([.95, .3, 0]) + u * np.array([-.2, 0, 1.]), (1 - u) * np.array([.2, 0, -1]) + u * np.array([-.1, 1., .1]), (.5, -.9, .1), grip=.35)
     p.spine(lean=2 + 5 * u)
     p.look(down=10 * u, turn=-60 * y * u)
@@ -454,25 +454,33 @@ def seated(t, height=.46, forward=.42):
     return p
 
 
-@clip("Drive", 4.0, tool=None)
-def drive(t):
-    """Tractor seat: hips at the origin, feet .46 below, wheel centre .47 in front and .30 above the seat."""
-    p = seated(t, forward=.44)
+def _drive(t, seat, wheel, radius, tilt, feet):
+    """Driver: the seat is `seat` metres above the feet, the wheel centre and feet are relative to it."""
+    p = seated(t, height=seat, forward=feet)
     a = 9 * wave(t, 1) + 4 * wave(t, 3)
-    seat = .46
-    wheel = np.array([.46, 0, seat + .33])
-    tilt = ry(-52)                                 # wheel plane
+    centre = np.array([wheel[0], 0, seat + wheel[1]])
+    turn = ry(-tilt)                               # out of the flat, facing the driver
     for s, k in (("l", 1), ("r", -1)):
-        ang = np.radians(90 * k + a + 8 * k)
-        on = tilt @ np.array([np.sin(np.radians(90)) * np.cos(ang), np.sin(ang), 0])
+        ang = np.radians(82 * k + a)
         rim = np.array([np.cos(ang), np.sin(ang), 0.0])
-        at = wheel + tilt @ (rim * .185)
-        tangent = tilt @ np.array([-np.sin(ang), np.cos(ang), 0.0]) * k
-        p.hold(s, at, tangent, tilt @ np.array([0., 0, -1]) + [.6, 0, 0], (-.3, k * .7, -.8), grip=.85)
-    j = .004 * wave(t, 14)
-    p.move = p.move + [0, 0, j]
+        tangent = turn @ np.array([-np.sin(ang), np.cos(ang), 0.0]) * k
+        p.hold(s, centre + turn @ (rim * radius), tangent, turn @ np.array([0., 0, -1]) + [.6, 0, 0], (-.3, k * .7, -.8), grip=.85)
+    p.move = p.move + [0, 0, .003 * wave(t, 14)]
     p.look(down=6, turn=float(keys(t, (0, 0), (.3, 14), (.45, 12), (.6, -4), (.8, -16), (.95, 0))))
+    p.offset = np.array([0, 0, -seat])             # the seat point is the origin
     return p
+
+
+@clip("Drive", 4.0)
+def drive(t):
+    """Grandma's tractor: seat 0.65 above the foot plates."""
+    return _drive(t, .65, (.47, .225), .19, 60, .56)
+
+
+@clip("DriveCab", 4.0)
+def drive_cab(t):
+    """Modern cab: seat 0.40 above the floor, legs further forward."""
+    return _drive(t, .40, (.54, .17), .175, 45, .60)
 
 
 @clip("Sit", 5.0)
@@ -493,5 +501,6 @@ def bake(name):
     for f in range(n + 1):
         p = c["make"](f / n if not (c["loop"] and f == n) else 0.0)
         D, P = p.solve()
+        P[1:] += getattr(p, "offset", 0)
         frames.append((D, P, getattr(p, "both", None)))
     return frames

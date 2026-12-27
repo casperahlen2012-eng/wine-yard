@@ -20,7 +20,7 @@ def image(path, data=False):
     return img
 
 
-def material(name, color=None, normal=None, tint=(1, 1, 1), rough=0.8, alpha=None, two_sided=False, normal_strength=1.0, metal=0.0, attribute=None, sheen=0.0):
+def material(name, color=None, normal=None, tint=(1, 1, 1), rough=0.8, alpha=None, two_sided=False, normal_strength=1.0, metal=0.0):
     """Principled material with plain texture inputs, so it survives the trip through glTF."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True

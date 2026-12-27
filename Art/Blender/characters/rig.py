@@ -5,12 +5,28 @@ Every bone turn is a rotation about those axes, relative to its parent, starting
 Hands and feet can also be placed directly; elbows and knees are then solved.
 """
 import functools
+import json
+import os
 
 import numpy as np
 
-import human
-
 TOOLS = ["tool_r", "tool_l", "tool_both", "tool_back"]
+
+
+# Child that shows where a bone points.
+AIM = {"pelvis": "spine_01", "spine_01": "spine_02", "spine_02": "spine_03", "spine_03": "neck_01", "neck_01": "head"}
+for _s in "lr":
+    AIM.update({f"clavicle_{_s}": f"upperarm_{_s}", f"upperarm_{_s}": f"lowerarm_{_s}", f"lowerarm_{_s}": f"hand_{_s}", f"hand_{_s}": f"middle_01_{_s}",
+                f"thigh_{_s}": f"calf_{_s}", f"calf_{_s}": f"foot_{_s}", f"foot_{_s}": f"ball_{_s}"})
+    for _f in ("thumb", "index", "middle", "ring", "pinky"):
+        AIM[f"{_f}_01_{_s}"], AIM[f"{_f}_02_{_s}"] = f"{_f}_02_{_s}", f"{_f}_03_{_s}"
+
+
+def rotation_between(a, b):
+    a, b = unit(a), unit(b)
+    x = np.cross(a, b)
+    k = np.array([[0, -x[2], x[1]], [x[2], 0, -x[0]], [-x[1], x[0], 0]])
+    return np.eye(3) + k + k @ k / max(1 + float(a @ b), 1e-6)
 
 
 def rx(a):
@@ -64,12 +80,11 @@ def twist_angle(r, axis):
 
 @functools.lru_cache(None)
 def skeleton():
-    """Names, parents, rest joints and rest frames (columns are the bone's own axes) of the average adult."""
-    names, parents, _ = human.rig_def()
-    names, parents = list(names), list(parents)
-    mh = human.shape(gender=0.5, age=0.5, muscle=0.5, weight=0.5)
-    joints, tails = human.joints_of(mh)
-    return names, parents, joints, tails
+    """Names, parents, rest joints and bone ends of the shared skeleton."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "skeleton.json")) as f:
+        rows = json.load(f)["bones"]
+    names = [r[0] for r in rows]
+    return names, [names.index(r[1]) if r[1] else -1 for r in rows], np.array([r[2] for r in rows]), np.array([r[3] for r in rows])
 
 
 def rest_frames(joints, tails):
@@ -77,7 +92,7 @@ def rest_frames(joints, tails):
     names, parents, ref, ref_tails = skeleton()
     out = np.zeros((len(names), 3, 3))
     for i, n in enumerate(names):
-        aim = human.AIM.get(n)
+        aim = AIM.get(n)
         y = ref[names.index(aim)] - ref[i] if aim else ref_tails[i] - ref[i]
         y = unit(y)
         x = np.array([0, 1.0, 0]) if abs(y[1]) < .8 else np.array([1.0, 0, 0])
@@ -174,7 +189,7 @@ class Pose:
 
     @staticmethod
     def _swing(a, b):
-        return human.rotation_between(np.asarray(a, float), np.asarray(b, float))
+        return rotation_between(np.asarray(a, float), np.asarray(b, float))
 
     def _limb(self, D, P, a, b, c, target, pole, hinge):
         """Two bones a-b-c so that c reaches the target. hinge: rest axis the middle joint bends about."""
@@ -311,7 +326,7 @@ def bone_table():
         m = np.eye(4)
         m[:3, :3], m[:3, 3] = R[i], joints[i]
         frames.append(m)
-        aim = human.AIM.get(n)
+        aim = AIM.get(n)
         lengths.append(float(np.linalg.norm((joints[names.index(aim)] if aim else tails[i]) - joints[i])))
     names, parents = names + TOOLS, parents + [names.index("hand_r"), names.index("hand_l"), 0, names.index("spine_03")]
     # glTF stores a model with Y up, bones keep their own axes; this makes an attached model line up.

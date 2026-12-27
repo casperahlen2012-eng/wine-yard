@@ -1,6 +1,6 @@
-"""Exports the people: python3 build_people.py [name ...] [--clips]
+"""Exports the people: python3 build_people.py [Worker_0 ...] [--clips]
 
-Writes Art/Models/Characters/SK_<Name>.glb per person and A_Human.glb with all animations.
+Writes Art/Models/Characters/SK_Worker_<look>.glb, SK_Visitor_<n>.glb and A_Human.glb with all animations.
 """
 import os
 import sys
@@ -10,13 +10,13 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
 import clips
-import human
-import people
+import crew
+import mesh
 import rig
 import scene
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Models", "Characters"))
-TRIANGLES = 20000
+TRIANGLES = 9000
 
 
 def export(path, animations=False):
@@ -28,36 +28,47 @@ def export(path, animations=False):
         export_optimize_animation_keep_anim_armature=False, export_morph=False)
 
 
-def reduce(ob, limit):
-    """Fewer triangles, applied before the armature."""
-    tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
-    if tris > limit:
-        m = ob.modifiers.new("Less", "DECIMATE")
-        m.ratio = limit / tris
-        m.use_collapse_triangulate = True
-        bpy.context.view_layer.objects.active = ob
-        bpy.ops.object.modifier_move_to_index(modifier=m.name, index=0)
-        bpy.ops.object.modifier_apply(modifier=m.name)
-        bpy.ops.object.select_all(action="DESELECT")
-        ob.select_set(True)
-        bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
-        bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
-    return sum(len(p.vertices) - 2 for p in ob.data.polygons)
-
-
 def skeleton_object(name="Armature"):
     names, parents, frames, lengths = rig.bone_table()
     return scene.armature(name, names, parents, frames, lengths)
 
 
-def build(name, limit=TRIANGLES):
-    parts, mats, scale = people.assemble(name)
+def build(name, c):
+    """One figure: skinned mesh on the shared skeleton, and its scale in the game."""
+    f = crew.build(c)
+    names, parents, frames, lengths = rig.bone_table()
+    low, high = np.array([-.50, -.66, -.02]), np.array([.52, .66, 2.16])
+    v, tri, nor, uv = mesh.coat_mesh(f["body"], .0115, low, high, f["relief"], TRIANGLES)
+    picture, _, rough = mesh.paint(name, f["paint"], v, tri, nor, uv, 1024)
+    parts = [mesh.Part("figure", v, tri, uv, mesh.limit_weights(crew.weights(f["body"], v, names)), "coat")]
+    mats = {"coat": scene.material(f"{name}_coat", picture, rough=rough)}
+
+    def on_head(n):
+        w = np.zeros((n, len(names)))
+        w[:, names.index("head")] = 1
+        return w
+    for at, r in f["eyes"]:
+        ev, ef = mesh.ball(at, r)
+        parts.append(mesh.Part("eye", ev, ef, mesh.plain_uv(ef), on_head(len(ev)), "eye"))
+        gv, gf = mesh.ball(at + r * [.80, .30, .40], r * [.35, .26, .24], 8, 5)
+        parts.append(mesh.Part("glint", gv, gf, mesh.plain_uv(gf), on_head(len(gv)), "glint"))
+    mats["eye"] = scene.material(f"{name}_eye", tint=(.022, .015, .013), rough=.15)
+    mats["glint"] = scene.material(f"{name}_glint", tint=(.95, .95, .92), rough=.3)
+    if f["glasses"]:
+        a = np.linspace(0, 2 * np.pi, 18, endpoint=False)
+        for c0 in f["glasses"]:
+            side = np.sign(c0[1])
+            ring = c0 + np.column_stack([-.05 * np.abs(np.cos(a)) * (np.cos(a) * side > 0), np.cos(a) * .062, np.sin(a) * .056])
+            gv, gf = mesh.tube(ring, .0075, 7, closed=True)
+            parts.append(mesh.Part("glasses", gv, gf, mesh.plain_uv(gf), on_head(len(gv)), "glasses"))
+        l, r = f["glasses"]
+        gv, gf = mesh.tube(np.array([l + [.004, -.060, .01], (l + r) / 2 + [.022, 0, .016], r + [.004, .060, .01]]), .0075, 7)
+        parts.append(mesh.Part("glasses", gv, gf, mesh.plain_uv(gf), on_head(len(gv)), "glasses"))
+        mats["glasses"] = scene.material(f"{name}_glasses", tint=(.05, .035, .03), rough=.3)
     arm = skeleton_object()
-    ob = scene.mesh_object("SK_" + name, parts, {k: f() for k, f in mats.items()}, human.rig_def()[0])
-    for m in ob.data.materials:
-        m.name = f"{name}_{m.name}"
+    ob = scene.mesh_object("SK_" + name, parts, mats, names)
     scene.bind(ob, arm)
-    return ob, arm, scale, reduce(ob, limit)
+    return ob, arm, f["scale"], sum(len(p.vertices) - 2 for p in ob.data.polygons)
 
 
 def action(arm, name):
@@ -69,7 +80,7 @@ def action(arm, name):
     arm.animation_data_create()
     arm.animation_data.action = act
     baked = clips.bake(name)
-    n_body = len(human.rig_def()[0])
+    n_body = len(rig.skeleton()[0])
     last = {}
     for f, (D, P, both) in enumerate(baked):
         world = rest.copy()
@@ -132,12 +143,20 @@ def build_clips(which=None):
     export(os.path.join(OUT, "A_Human.glb"), animations=True)
 
 
+def cast():
+    out = {f"Worker_{i}": c for i, c in enumerate(crew.WORKERS)}
+    out.update({f"Visitor_{i}": c for i, c in enumerate(crew.VISITORS)})
+    return out
+
+
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
     if "--clips" in sys.argv:
         build_clips()
-    for n in args or ([] if "--clips" in sys.argv else people.CAST):
+    everyone = cast()
+    for n in args or ([] if "--clips" in sys.argv else everyone):
         scene.clear()
-        _, _, scale, tris = build(n)
-        export(os.path.join(OUT, f"SK_{n}.glb"))
-        print("BUILT", n, tris, "scale %.3f" % scale, "%.1f MB" % (os.path.getsize(os.path.join(OUT, f"SK_{n}.glb")) / 1e6), flush=True)
+        _, _, scale, tris = build(n, everyone[n])
+        path = os.path.join(OUT, f"SK_{n}.glb")
+        export(path)
+        print("BUILT", n, tris, "scale %.3f" % scale, "%.2f MB" % (os.path.getsize(path) / 1e6), flush=True)

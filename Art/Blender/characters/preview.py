@@ -1,5 +1,5 @@
 """Renders strips of animations from the exported files:
-python3 preview.py out.jpg Walk,Hoe Lucie,Jean [frames]   (needs build_people.py first)"""
+python3 preview.py out.jpg Walk,Hoe Worker_2,Visitor_0 [frames]   (needs build_people.py first)"""
 import sys
 
 import bpy
@@ -8,7 +8,6 @@ from mathutils import Matrix, Vector
 
 import build_people as bp
 import clips
-import human
 import rig
 import scene
 
@@ -93,7 +92,7 @@ def strip(names, who, frames=6, pace=1.35, row=2.3):
                 R, p = both[1] @ np.column_stack([[0, -1, 0], [1, 0, 0], [0, 0, 1]]), both[0]
             else:
                 rest, F, _ = rig.hand_frame(rig.skeleton()[2], "r")
-                h = human.rig_def()[0].index("hand_r")
+                h = rig.skeleton()[0].index("hand_r")
                 R, p = D[h] @ F, P[h] + D[h] @ (rest - rig.skeleton()[2][h])
             m = np.eye(4)
             m[:3, :3], m[:3, 3] = R, p
