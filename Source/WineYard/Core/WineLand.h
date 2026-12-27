@@ -5,6 +5,7 @@
 // 330 degrees, turning from +X towards +Y. Corner i lies at 60 * i degrees, between side i - 1 and side i.
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace wy
@@ -65,4 +66,11 @@ enum class Dress : uint8_t
 std::vector<Scenery> scenery(Hex h, Dress dress);
 /// Piers, boats, reeds, bridges and other things in and beside the water.
 std::vector<Scenery> waterside();
+
+/// Pieces of the tiles themselves, made by Art/Blender/terrain/hexes.py. The point is the middle of a tile.
+struct Piece { const char* mesh; float x, y, yaw; int tile; };
+/// Stone edges and beaches of the whole coast. Never changes.
+std::vector<Piece> coast();
+/// Pebble paths between owned tiles and the fences of the fields. Ask again when a tile changes.
+std::vector<Piece> pathsAndFences(const std::function<Dress(Hex)>& dress);
 }

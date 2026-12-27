@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <set>
+#include <utility>
 
 namespace wy
 {
@@ -224,6 +226,60 @@ std::vector<Scenery> waterside()
 			else if (roll < 6) put(Prop::RockB, 1.8f + 1.6f * far, t, WaterLevel + 0.05f, turn * 7);
 			else if (roll < 8 && river) { put(Prop::Reeds, 2.7f, t, WaterLevel - 0.2f, turn * 7); put(Prop::Reeds, 3.1f, t + 1.4f, WaterLevel - 0.25f, turn * 3); }
 			else if (roll == 8 && river) put(Prop::Lilies, 5.2f, t, WaterLevel, turn * 7);
+		}
+	}
+	return out;
+}
+
+namespace
+{
+/// The corner of a tile as whole numbers, equal for all three tiles that meet there.
+std::pair<int, int> cornerKey(float x, float y, int corner)
+{
+	const float a = Pi / 3 * corner;
+	return {(int)std::lround((x + HexRadius * std::cos(a)) * 2), (int)std::lround((y + HexRadius * std::sin(a)) * 2)};
+}
+}
+
+std::vector<Piece> coast()
+{
+	std::vector<Piece> out;
+	std::set<std::pair<int, int>> done;
+	for (int i = 0; i < HexCount; i++)
+	{
+		const Hex h = hexFromIndex(i);
+		if (hexIndex(h) < 0 || !isLand(h)) continue;
+		float x, y;
+		hexCentre(h, x, y);
+		for (int s = 0; s < 6; s++)
+		{
+			const bool water = !isLand(hexNeighbour(h, s)), before = !isLand(hexNeighbour(h, (s + 5) % 6));
+			if (water) { out.push_back({"SM_HexWall", x, y, 30.f + 60 * s, i}); out.push_back({"SM_HexBeach", x, y, 30.f + 60 * s, i}); }
+			if (water && before) out.push_back({"SM_HexBeachCorner", x, y, 60.f * s, i});
+			if ((water || before) && done.insert(cornerKey(x, y, s)).second) out.push_back({"SM_HexWallCorner", x, y, 60.f * s, i});
+		}
+	}
+	return out;
+}
+
+std::vector<Piece> pathsAndFences(const std::function<Dress(Hex)>& dress)
+{
+	std::vector<Piece> out;
+	std::set<std::pair<int, int>> done;
+	const auto mine = [&](Hex h) { return hexIndex(h) >= 0 && isLand(h) && dress(h) != Dress::Wild; };
+	for (int i = 0; i < HexCount; i++)
+	{
+		const Hex h = hexFromIndex(i);
+		if (hexIndex(h) < 0 || !mine(h)) continue;
+		float x, y;
+		hexCentre(h, x, y);
+		for (int s = 0; s < 6; s++)
+		{
+			const bool shared = mine(hexNeighbour(h, s));
+			if (shared && s < 3) out.push_back({"SM_HexPath", x, y, 30.f + 60 * s, i});
+			if (shared) for (int c : {s, (s + 1) % 6}) if (done.insert(cornerKey(x, y, c)).second) out.push_back({"SM_HexPathEnd", x, y, 60.f * c, i});
+			// People enter a field halfway a side, through the opening.
+			if (dress(h) == Dress::Field) out.push_back({shared ? "SM_HexFenceOpen" : "SM_HexFence", x, y, 30.f + 60 * s, i});
 		}
 	}
 	return out;

@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <set>
+#include <string>
 using namespace wy;
 #define EXPECT(c) do { if (!(c)) { std::printf("FAILED %s:%d  %s\n", __FILE__, __LINE__, #c); std::exit(1); } } while (0)
 
@@ -73,5 +74,13 @@ int main(int argc, char**)
 	int piers = 0;
 	for (const Scenery& s : waterside()) { piers += s.prop == Prop::Pier; if (s.prop != Prop::Bridge && s.prop != Prop::Pier) EXPECT(!isLand(hexAt(s.x, s.y))); }
 	EXPECT(piers > 2);
+	// The coast is closed: every side with water has its wall. Four start tiles in a cluster share five sides.
+	int walls = 0, wet = 0, paths = 0, ends = 0, fences = 0, gates = 0;
+	for (const Piece& p : coast()) walls += std::string(p.mesh) == "SM_HexWall";
+	for (int i = 0; i < HexCount; i++) if (hexIndex(hexFromIndex(i)) >= 0 && isLand(hexFromIndex(i))) for (int s = 0; s < 6; s++) wet += !isLand(hexNeighbour(hexFromIndex(i), s));
+	EXPECT(walls == wet);
+	const auto start = [](Hex h) { return h == Hex{0, 0} ? Dress::Garden : h == Hex{0, 1} || h == Hex{-1, 1} ? Dress::Field : h == Hex{-1, 0} ? Dress::Meadow : Dress::Wild; };
+	for (const Piece& p : pathsAndFences(start)) { const std::string m = p.mesh; paths += m == "SM_HexPath"; ends += m == "SM_HexPathEnd"; fences += m == "SM_HexFence"; gates += m == "SM_HexFenceOpen"; }
+	EXPECT(paths == 5 && ends == 8 && fences == 7 && gates == 5);
 	std::printf("land ok, %d land tiles, %d things in the wild, %d piers\n", land, things, piers);
 }

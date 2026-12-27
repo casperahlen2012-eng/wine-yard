@@ -18,16 +18,17 @@ int count() { return HexCount; } int index(int q, int r) { return hexIndex({q, r
 void shore(int n, const float* x, const float* y, float* o) { for (int i = 0; i < n; i++) o[i] = shoreDistance(x[i], y[i]); }
 const char* prop(int p) { return name((Prop)p); }
 static int copy(const std::vector<Scenery>& s, float* o) { int n = 0; for (auto& c : s) for (float f : {(float)c.prop, c.x, c.y, c.z, c.yaw, c.scale}) o[n++] = f; return n / 6; }
-int dress(int q, int r, int d, float* o) { return copy(scenery({q, r}, (Dress)d), o); } int water(float* o) { return copy(waterside(), o); } }
+int dress(int q, int r, int d, float* o) { return copy(scenery({q, r}, (Dress)d), o); } int water(float* o) { return copy(waterside(), o); }
+static std::vector<Piece> last; const char* pieceName(int i) { return last[i].mesh; }
+int pieces(int fixed, const uint8_t* dress, float* o) { last = fixed ? coast() : pathsAndFences([&](Hex h) { return (Dress)dress[hexIndex(h)]; }); int n = 0; for (auto& p : last) { o[n++] = p.x; o[n++] = p.y; o[n++] = p.yaw; } return (int)last.size(); } }
 '''
 def core():
     d = tempfile.mkdtemp(); open(d + "/s.cpp", "w").write(SHIM)
     subprocess.check_call(["g++", "-std=c++17", "-O2", "-shared", "-fPIC", "-I", CORE, d + "/s.cpp", os.path.join(CORE, "WineLand.cpp"), "-o", d + "/l.so"])
-    L = ctypes.CDLL(d + "/l.so"); L.prop.restype = ctypes.c_char_p; return L
+    L = ctypes.CDLL(d + "/l.so"); L.prop.restype = L.pieceName.restype = ctypes.c_char_p; return L
 L = core(); FP = ctypes.POINTER(ctypes.c_float); ptr = lambda a: a.ctypes.data_as(FP)
 def things(f, *a): b = np.empty(60000, np.float32); n = f(*a, ptr(b)); return b[:n * 6].reshape(n, 6).copy()
 centre = lambda q, r: (18.0 * q, 20.7846 * (r + q / 2))
-STEP = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)]
 
 meshes = {}
 def load(name):
@@ -86,23 +87,16 @@ def main(out, view="start", width=1400):
     from looks import LOOKS; LOOKS["ToyRoof"] = (None, 1, (0.62, 0.17, 0.055), 0.7, 0)
     home, field, meadow = [(0, 0)], [(0, 1), (-1, 1), (1, -1)], [(1, 0), (-1, 0)]; own = set(home + field + meadow)
     sea(); land = [(q, r) for q in range(-7, 8) for r in range(-7, 8) if L.index(q, r) >= 0 and L.land(q, r)]
-    isl = lambda q, r: L.index(q, r) >= 0 and bool(L.land(q, r)); ends, corners = set(), {}
+    dress = np.zeros(L.count(), np.uint8)
     for q, r in land:
         x, y = centre(q, r); mine = (q, r) in own; place("SM_HexGrass" if mine else "SM_HexWild", x, y)
         kind = 0 if not mine else 3 if (q, r) in field else 2 if (q, r) in home else 1
+        dress[L.index(q, r)] = kind
         for p, a, b, z, w, s in things(L.dress, q, r, kind): place(L.prop(int(p)).decode(), a, b, z, w, s)
         if kind == 3: place("SM_HexField", x, y)
-        for s, (dq, dr) in enumerate(STEP):
-            n = (q + dq, r + dr); yaw = 30 + 60 * s; prev = (q + STEP[s - 1][0], r + STEP[s - 1][1])
-            if not isl(*n):
-                place("SM_HexWall", x, y, 0, yaw); place("SM_HexBeach", x, y, 0, yaw)
-                if not isl(*prev): place("SM_HexBeachCorner", x, y, 0, 60 * s)
-            elif mine and n in own and s < 3: place("SM_HexPath", x, y, 0, yaw)
-            if mine and n in own: ends.update({(round(x + 12 * math.cos(math.radians(60 * k)), 1), round(y + 12 * math.sin(math.radians(60 * k)), 1)) for k in (s, s + 1)})
-            if kind == 3: place("SM_HexFenceOpen" if n in own else "SM_HexFence", x, y, 0, yaw)
-            if isl(*n) != isl(*prev) or not isl(*n): corners[round(x + 12 * math.cos(math.radians(60 * s)), 1), round(y + 12 * math.sin(math.radians(60 * s)), 1)] = 60 * s
-    for (x, y), a in corners.items(): place("SM_HexWallCorner", x - 12 * math.cos(math.radians(a)), y - 12 * math.sin(math.radians(a)), 0, a)
-    for x, y in ends: place("SM_HexPathEnd", x - 12, y)
+    for fixed in (1, 0):
+        b = np.empty(30000, np.float32); n = L.pieces(fixed, dress.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)), ptr(b))
+        for i in range(n): place(L.pieceName(i).decode(), *b[i * 3:i * 3 + 2], 0, b[i * 3 + 2])
     for p, a, b, z, w, s in things(L.water): place(L.prop(int(p)).decode(), a, b, z, w, s)
     stand_ins(home[0], field)
     target, dist, yaw, pitch = VIEWS[view]; y, p = math.radians(yaw), math.radians(pitch); d = np.array([math.cos(y) * math.cos(p), math.sin(y) * math.cos(p), -math.sin(p)]); eye = np.array(target) - d * dist
