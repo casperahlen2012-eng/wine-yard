@@ -7,8 +7,11 @@ namespace sky
 {
 static constexpr float Pi = 3.14159265f, Degree = Pi / 180.f;
 static constexpr float NightShare = 0.10f;             // part of the day before sunrise, and again after sunset
-static constexpr float CalmDay = 150.f;                // seconds that a day seems to take when the calendar flies past
-static constexpr float CatchUp = 20.f;                 // seconds in which the sun finds the clock again
+/**
+ * Seconds from one sunrise to the next. A calendar day takes only three seconds, so the sun does not follow it: days and
+ * nights would flicker past. It keeps this calm rhythm at every speed, and stands still while the game is paused.
+ */
+static constexpr float SunSeconds = 150.f;
 
 static float saturate(float v) { return std::min(std::max(v, 0.f), 1.f); }
 static float mix(float a, float b, float t) { return a + (b - a) * t; }
@@ -90,8 +93,8 @@ static Air airOf(Weather w)
 	return a;
 }
 
-/** The weather of one day at one moment of it: showers come and go, a storm builds up and clears. */
-static Air airOn(Weather w, float dayPart, double time)
+/** One spell of weather at one moment of it: showers come and go, a storm builds up and clears. */
+static Air airOn(Weather w, float part, double time)
 {
 	Air a = airOf(w);
 	const float t = (float)std::fmod(time, 1000.0);
@@ -101,11 +104,11 @@ static Air airOn(Weather w, float dayPart, double time)
 	a.cover = saturate(a.cover + 0.05f * std::sin(t * 11.f + 2.f));
 	if (w == Weather::Storm)
 	{
-		const float force = smooth(0.30f, 0.46f, dayPart) * (1.f - smooth(0.62f, 0.74f, dayPart));
-		const float build = smooth(0.12f, 0.42f, dayPart) * (1.f - smooth(0.66f, 0.80f, dayPart));
+		const float force = smooth(0.30f, 0.46f, part) * (1.f - smooth(0.62f, 0.74f, part));
+		const float build = smooth(0.12f, 0.42f, part) * (1.f - smooth(0.66f, 0.80f, part));
 		const Air fair = airOf(Weather::Sunny);
 		a.rain = force;
-		a.hail = bump(0.42f, 0.50f, 0.60f, dayPart);
+		a.hail = bump(0.42f, 0.50f, 0.60f, part);
 		a.cover = mix(fair.cover, 1.f, build);
 		a.gloom = 0.92f * build;
 		a.fog = 0.35f * force;
@@ -120,49 +123,24 @@ float Model::random()
 	return (rng >> 8) / 16777216.f;
 }
 
-/**
- * The sun follows the clock as long as a day takes a comfortable time. When the calendar runs faster, days and nights
- * would flicker past, so the sun then keeps its own slow rhythm until the player slows down. It never jumps.
- */
-void Model::moveClock(float part, float seconds, float speed, float daySeconds)
+void Model::ground(const Input& in, const Air& air, float spells)
 {
-	auto wrap = [](float p) { return p - std::floor(p); };
-	if (!settled) { shown = part; locked = true; }
-	if (speed > 0.f && daySeconds / speed < 25.f)
-	{
-		shown = wrap(shown + seconds / CalmDay);
-		locked = false;
-		return;
-	}
-	if (!locked)
-	{
-		const float gap = wrap(part - shown), step = seconds * (1.f / CatchUp + speed / daySeconds);
-		if (gap <= step || gap > 0.995f) locked = true; else shown = wrap(shown + step);
-	}
-	if (locked) shown = part;
-}
-
-void Model::ground(const Input& in, const Air& air, float days, float clock, float temperature)
-{
-	float rise, set;
-	sunTimes(in.month, rise, set);
-	const float sun = bump(rise, 12.5f, set, clock) * (1.f - air.gloom);
-	if (air.rain > 0.05f) sinceRain = 0; else sinceRain += days;
+	const float temperature = in.temperature, sun = 0.45f * (1.f - air.gloom);
+	if (air.rain > 0.05f) sinceRain = 0; else sinceRain += spells;
 	const float drying = (0.6f + 4.5f * sun + air.wind) * saturate(temperature / 18.f + 0.25f);
-	wet = saturate(wet + days * (air.rain * 14.f + air.snowfall * 0.6f - drying));
-	const float melted = std::min(snow, days * (saturate((temperature - 0.5f) / 12.f) * 2.4f + air.rain * 1.5f));
-	snow = saturate(snow - melted + days * air.snowfall * 2.6f);
-	if (air.hail > 0) snow = std::max(snow, std::min(0.3f, snow + days * air.hail * 5.f));
+	wet = saturate(wet + spells * (air.rain * 14.f + air.snowfall * 0.6f - drying));
+	const float melted = std::min(snow, spells * (saturate((temperature - 0.5f) / 12.f) * 2.4f + air.rain * 1.5f));
+	snow = saturate(snow - melted + spells * air.snowfall * 2.6f);
+	if (air.hail > 0) snow = std::max(snow, std::min(0.3f, snow + spells * air.hail * 5.f));
 	wet = saturate(wet + melted * 1.5f);
 
-	// Rime forms in a clear cold night and is gone a few hours after sunrise.
-	const float cold = smooth(1.5f, -1.f, temperature) * (1.f - 0.6f * air.cover);
-	const float target = cold * (clock > set + 2.f ? 1.f : 1.f - smooth(rise + 1.f, rise + 4.f, clock));
-	rime = target > rime ? std::min(target, rime + days * 9.f) : std::max(target, rime - days * 8.f);
+	// Rime comes with a clear frost and melts with it.
+	const float target = smooth(1.5f, -1.f, temperature) * (1.f - 0.6f * air.cover);
+	rime = target > rime ? std::min(target, rime + spells * 9.f) : std::max(target, rime - spells * 8.f);
 
 	const float summer = season(4.5f, 7.3f, 9.5f, in.month);
 	const float parched = saturate((0.45f - in.moisture) / 0.4f) * mix(0.3f, 1.f, summer) + 0.25f * summer;
-	dry += (saturate(parched) * (1.f - 0.6f * wet) - dry) * saturate(days * 0.9f);
+	dry += (saturate(parched) * (1.f - 0.6f * wet) - dry) * saturate(spells * 0.9f);
 }
 
 void Model::light(float month)
@@ -201,35 +179,33 @@ void Model::light(float month)
 void Model::advance(const Input& in, float seconds, float speed)
 {
 	seconds = std::min(std::max(seconds, 0.f), 0.1f);
-	const long long day = (long long)std::floor(in.time);
-	const float part = (float)(in.time - (double)day), month = in.month;
-	if (day != seenDay)
+	const long long spell = (long long)std::floor(in.time);
+	const float part = (float)(in.time - (double)spell), month = in.month;
+	if (spell != seenSpell)
 	{
-		if (seenDay >= 0) previous = day == seenDay + 1 ? today : -1;
-		seenDay = day;
+		if (seenSpell >= 0) previous = spell == seenSpell + 1 ? current : -1;
+		seenSpell = spell;
 	}
-	today = (int)in.today;
-	const float days = seenTime < 0 || in.time < seenTime || in.time - seenTime > 0.75 ? 0.f : (float)(in.time - seenTime);
+	current = (int)in.now;
+	const float spells = seenTime < 0 || in.time < seenTime || in.time - seenTime > 0.75 ? 0.f : (float)(in.time - seenTime);
 	seenTime = in.time;
 
-	// Around midnight the weather is halfway between two days.
-	Air goal = airOn(in.today, part, in.time);
+	// When the weather changes it is halfway between the two spells.
+	Air goal = airOn(in.now, part, in.time);
 	if (forcedWeather >= 0) goal = airOn((Weather)std::min(forcedWeather, (int)Weather::Snow), 0.52f, 0);
-	else if (part > 0.86f) goal = mixAir(goal, airOn(in.tomorrow, 0.f, in.time), 0.5f * smooth(0.86f, 1.f, part));
+	else if (part > 0.86f) goal = mixAir(goal, airOn(in.next, 0.f, in.time), 0.5f * smooth(0.86f, 1.f, part));
 	else if (part < 0.14f && previous >= 0) goal = mixAir(goal, airOn((Weather)previous, 1.f, in.time), 0.5f * (1.f - smooth(0.f, 0.14f, part)));
 
-	const float clock = clockHour(month, part);
-	const float temperature = in.temperature + 5.f * std::sin((clock - 9.f) / 24.f * 2.f * Pi) * (1.f - 0.6f * goal.cover);
-	ground(in, goal, days, clock, temperature);
-
-	moveClock(part, seconds, speed, in.daySeconds);
+	if (speed > 0.f && settled) shown = std::fmod(shown + seconds / SunSeconds, 1.f);
 	now.hour = forcedHour >= 0 ? std::fmod(forcedHour, 24.f) : clockHour(month, shown);
+	const float temperature = in.temperature + 5.f * std::sin((now.hour - 9.f) / 24.f * 2.f * Pi) * (1.f - 0.6f * goal.cover);
+	ground(in, goal, spells);
 
 	// Mist hangs above the ground and the water on quiet, damp mornings.
 	float rise, set;
 	sunTimes(month, rise, set);
 	const float dawn = smooth(rise - 3.f, rise - 0.2f, now.hour) * (1.f - smooth(rise + 0.6f, rise + 3.f, now.hour));
-	const float damp = saturate(0.2f + 0.7f * season(7.8f, 9.5f, 11.8f, month) + 0.4f * season(1.5f, 3.f, 5.f, month) + 0.5f * wet + (in.today == Weather::Frost ? 0.5f : 0.f));
+	const float damp = saturate(0.2f + 0.7f * season(7.8f, 9.5f, 11.8f, month) + 0.4f * season(1.5f, 3.f, 5.f, month) + 0.5f * wet + (in.now == Weather::Frost ? 0.5f : 0.f));
 	goal.mist = saturate(dawn * damp * saturate(1.f - 1.3f * goal.wind) + 0.25f * goal.fog);
 
 	auto follow = [&](float& x, float y, float tau) { x = settled ? approach(x, y, seconds, tau) : y; };
@@ -259,7 +235,7 @@ void Model::advance(const Input& in, float seconds, float speed)
 
 	// Lightning: at most two soft pulses every few seconds.
 	strikeAge += seconds;
-	if (now.air.rain > 0.5f && now.air.gloom > 0.75f)
+	if (goal.rain > 0.4f && goal.gloom > 0.75f)
 	{
 		nextStrike -= seconds;
 		if (nextStrike <= 0)
@@ -271,6 +247,7 @@ void Model::advance(const Input& in, float seconds, float speed)
 			pending = true;
 		}
 	}
+	else nextStrike = std::max(0.2f, 4.f - strikeAge);      // a short storm has lightning too
 	const float pulse = std::exp(-strikeAge * 8.f) + (strikeAge > 0.4f ? 0.5f * std::exp(-(strikeAge - 0.4f) * 6.f) : 0.f);
 	now.flash = flashes && pulse > 0.01f ? saturate(pulse) * (1.f - 0.6f * saturate(strike.metres / 450.f)) : 0.f;
 	settled = true;

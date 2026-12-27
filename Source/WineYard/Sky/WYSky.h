@@ -42,8 +42,6 @@ public:
 	const sky::Look& GetLook() const { return Model.look(); }
 	FWYStrikeSignal OnStrike;
 
-	/** In the winery room there are no clouds, rain or fog. */
-	void SetIndoors(bool bInside) { bIndoors = bInside; }
 	/** Off for players who are sensitive to flashing light. Thunder still comes. */
 	void SetFlashes(bool bOn) { Model.flashes = bOn; }
 	/** For pictures: -1 follows the rules. */
@@ -54,7 +52,7 @@ public:
 
 private:
 	sky::Model Model;
-	bool bIndoors = false;
+	bool bIndoors = false;                 // in the winery room there are no clouds, rain or fog
 	float FogSet[4] = { -1, -1, -1, -1 };
 
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;

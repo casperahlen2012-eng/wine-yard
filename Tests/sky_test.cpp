@@ -9,37 +9,37 @@
 static int failures = 0;
 #define CHECK(c, ...) do { if (!(c) && ++failures <= 30) { std::printf("FAILED %s:%d %s  ", __FILE__, __LINE__, #c); std::printf(__VA_ARGS__); std::printf("\n"); } } while (0)
 
-static constexpr int YearDays = 48;
+static constexpr int Spells = 90;                  // in a year; each one takes twelve seconds
 
 /** A calendar with some weather of every kind in its own season. */
 struct Year
 {
 	double time = 0.25;
-	std::vector<sky::Weather> days;
+	std::vector<sky::Weather> spells;
 	explicit Year(uint32_t seed)
 	{
-		for (int d = 0; d < YearDays * 2 + 2; d++)
+		for (int d = 0; d < Spells * 2 + 2; d++)
 		{
 			seed = seed * 1664525u + 1013904223u;
-			const int r = (seed >> 16) % 100, m = d % YearDays / 4;
+			const int r = (seed >> 16) % 100, m = d % Spells * 12 / Spells;
 			const bool winter = m < 2 || m == 11, summer = m > 4 && m < 8;
-			days.push_back(r < 40 ? sky::Weather::Sunny : r < 55 ? sky::Weather::Cloudy : r < 75 ? (winter ? sky::Weather::Snow : sky::Weather::Rain)
+			spells.push_back(r < 40 ? sky::Weather::Sunny : r < 55 ? sky::Weather::Cloudy : r < 75 ? (winter ? sky::Weather::Snow : sky::Weather::Rain)
 				: summer ? (r < 88 ? sky::Weather::Heat : sky::Weather::Storm) : m == 3 || winter ? sky::Weather::Frost : sky::Weather::Cloudy);
 		}
 	}
-	int day() const { return (int)time; }
+	int spell() const { return (int)time; }
 	sky::Input input() const
 	{
 		sky::Input in;
 		in.time = time;
-		in.month = (float)std::fmod(time, YearDays) / YearDays * 12.f;
-		in.today = days[day()]; in.tomorrow = days[day() + 1];
-		in.temperature = in.today == sky::Weather::Heat ? 36.f : in.today == sky::Weather::Frost || in.today == sky::Weather::Snow ? -3.f : 13.f - 9.f * std::cos(in.month / 12.f * 6.283f);
-		in.moisture = in.today == sky::Weather::Heat ? 0.15f : 0.5f;
+		in.month = (float)std::fmod(time, Spells) / Spells * 12.f;
+		in.now = spells[spell()]; in.next = spells[spell() + 1];
+		in.temperature = in.now == sky::Weather::Heat ? 36.f : in.now == sky::Weather::Frost || in.now == sky::Weather::Snow ? -3.f : 13.f - 9.f * std::cos(in.month / 12.f * 6.283f);
+		in.moisture = in.now == sky::Weather::Heat ? 0.15f : 0.5f;
 		in.autumn = in.month > 9 && in.month < 11 ? 1.f : 0.f;
 		return in;
 	}
-	void step(float seconds) { time += seconds / 40.0; }
+	void step(float seconds) { time += seconds / 12.0; }
 };
 
 static float turn(sky::Vec a, sky::Vec b) { return std::acos(std::min(1.f, a.x * b.x + a.y * b.y + a.z * b.z)) * 57.3f; }
@@ -52,10 +52,10 @@ static void twoYears(float speed, uint32_t seed, bool print)
 	const float dt = 1.f / 30;
 	sky::Look last;
 	float dark = 0, frames = 0, maxTurn = 0, maxEv = 0, maxAir = 0, maxSnow = 0, maxRime = 0, maxWet = 0, maxDry = 0, bow = 0, lowEv = 99, highEv = -99, sinceStrike = 99;
-	int strikes = 0, shownDay = -1;
+	int strikes = 0, shownSpell = -1;
 	bool wasDark = false;
 	float sinceDusk = 99, shortest = 99;
-	for (int f = 0; year.day() < YearDays * 2; f++)
+	for (int f = 0; year.spell() < Spells * 2; f++)
 	{
 		year.step(dt * speed);
 		const sky::Input in = year.input();
@@ -68,7 +68,7 @@ static void twoYears(float speed, uint32_t seed, bool print)
 			maxAir = std::max({ maxAir, std::fabs(l.air.cover - last.air.cover), std::fabs(l.air.rain - last.air.rain), std::fabs(l.air.gloom - last.air.gloom), std::fabs(l.snow - last.snow) });
 		}
 		for (float v : { l.air.cover, l.air.rain, l.air.hail, l.air.snowfall, l.air.fog, l.air.mist, l.air.haze, l.air.wind, l.air.gloom, l.night, l.golden, l.wetness, l.snow,
-			l.frost, l.dryness, l.autumn, l.leaf, l.leaves, l.petals, l.motes, l.fireflies, l.shimmer, l.rainbow, l.flash }) CHECK(v >= 0 && v <= 1.0001f, "value %f on day %d", v, year.day());
+			l.frost, l.dryness, l.autumn, l.leaf, l.leaves, l.petals, l.motes, l.fireflies, l.shimmer, l.rainbow, l.flash }) CHECK(v >= 0 && v <= 1.0001f, "value %f in spell %d", v, year.spell());
 		CHECK(std::fabs(l.toSun.x * l.toSun.x + l.toSun.y * l.toSun.y + l.toSun.z * l.toSun.z - 1) < 0.01f, "sun is not a direction");
 		CHECK(l.sunLux < 0.01f || l.moonLux < 0.01f, "sun and moon both cast shadows at %f", l.hour);
 		if (in.month > 5 && in.month < 8.7f) CHECK(l.air.snowfall < 0.01f && l.snow < 0.35f && l.leaves == 0 && l.petals == 0, "winter in summer %f", l.snow);
@@ -84,10 +84,10 @@ static void twoYears(float speed, uint32_t seed, bool print)
 		sinceStrike += dt;
 		sky::Strike s;
 		if (model.takeStrike(s)) { CHECK(sinceStrike > 3.5f, "strikes too close: %f", sinceStrike); sinceStrike = 0; strikes++; }
-		if (print && year.day() != shownDay && in.time - year.day() > 0.5 && year.day() < YearDays)
+		if (print && year.spell() != shownSpell && in.time - year.spell() > 0.5 && year.spell() < Spells)
 		{
-			shownDay = year.day();
-			std::printf("month %4.1f %-6s h%5.1f sun%5.2f cover%5.2f rain%5.2f wet%5.2f snow%5.2f rime%5.2f dry%5.2f ev%5.2f K%5.0f leaves%5.2f petals%5.2f\n", in.month + 1, names[(int)in.today],
+			shownSpell = year.spell();
+			std::printf("month %4.1f %-6s h%5.1f sun%5.2f cover%5.2f rain%5.2f wet%5.2f snow%5.2f rime%5.2f dry%5.2f ev%5.2f K%5.0f leaves%5.2f petals%5.2f\n", in.month + 1, names[(int)in.now],
 				l.hour, l.toSun.z, l.air.cover, l.air.rain, l.wetness, l.snow, l.frost, l.dryness, l.exposure, l.kelvin, l.leaves, l.petals);
 		}
 		last = l;
@@ -99,7 +99,7 @@ static void twoYears(float speed, uint32_t seed, bool print)
 	CHECK(maxAir < 0.05f, "the weather jumps");
 	CHECK(shortest > 25, "days flicker past");
 	CHECK(dark / frames > 0.08f && dark / frames < 0.3f, "nights are too long or short");
-	CHECK(maxSnow > 0.7f && maxRime > 0.5f && maxWet > 0.7f && maxDry > 0.3f, "a kind of weather never shows");
+	CHECK(maxSnow > 0.7f && maxRime > 0.5f && maxWet > 0.7f && maxDry > 0.3f && strikes > 0, "a kind of weather never shows");
 }
 
 int main(int argc, char**)
@@ -114,7 +114,7 @@ int main(int argc, char**)
 
 	for (uint32_t seed : { 3u, 11u }) for (float speed : { 1.f, 2.f, 4.f, 8.f }) twoYears(speed, seed, argc > 1 && seed == 3 && speed == 1);
 
-	// Going from fast to slow and back must not jump, and must find the clock again.
+	// The sun never jumps when the speed changes, and stands still in a pause.
 	{
 		Year year(5);
 		sky::Model model;
@@ -125,11 +125,10 @@ int main(int argc, char**)
 			const float speed = speeds[f / 600];
 			year.step(speed / 30);
 			model.advance(year.input(), 1.f / 30, speed);
-			if (f) CHECK(turn(last, model.look().toSun) < 3.2f, "jump of %f at speed %f", turn(last, model.look().toSun), speed);
+			const float moved = turn(last, model.look().toSun);
+			if (f) CHECK(moved < (speed > 0 ? 1.f : 0.05f), "sun moved %f at speed %f", moved, speed);
 			last = model.look().toSun;
 		}
-		const sky::Input in = year.input();
-		CHECK(std::fabs(model.look().hour - sky::clockHour(in.month, (float)(in.time - std::floor(in.time)))) < 0.01f, "clock lost");
 	}
 	// Saving keeps the snow, and a damaged text gives a fresh start.
 	{

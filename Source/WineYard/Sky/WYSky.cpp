@@ -28,19 +28,17 @@ static FLinearColor SkyColour(const sky::Vec& V) { return FLinearColor(V.x, V.y,
 static sky::Input ReadRules(const wy::Sim& Sim)
 {
 	sky::Input In;
-	In.time = double(Sim.day) + Sim.dayPart;
-	// The game starts on the first day of spring, 20 March.
-	In.month = FMath::Fmod(2.63f + 12.f * Sim.yearTime() / wy::YearDays, 12.f);
-	if (Sim.forecast.size() > 0) In.today = sky::Weather(Sim.forecast[0]);
-	In.tomorrow = Sim.forecast.size() > 1 ? sky::Weather(Sim.forecast[1]) : In.today;
+	In.time = (double(Sim.day) + Sim.dayPart) / wy::WeatherDays;
+	In.month = Sim.yearTime() / wy::MonthDays;
+	if (Sim.forecast.size() > 0) In.now = sky::Weather(Sim.forecast[0]);
+	In.next = Sim.forecast.size() > 1 ? sky::Weather(Sim.forecast[1]) : In.now;
 	In.temperature = Sim.temperature;
 	In.autumn = Sim.autumnAmount();
 	In.leaf = Sim.leafAmount();
-	In.daySeconds = wy::DaySeconds;
 	float Sum = 0;
 	int32 Count = 0;
-	for (int32 i = 0; i < int32(Sim.plots.size()); i++)
-		if (Sim.plotOwned(i)) { Sum += Sim.plots[i].moisture; Count++; }
+	for (const wy::Tile& Tile : Sim.tiles)
+		if (Tile.field()) { Sum += Tile.moisture; Count++; }
 	if (Count) In.moisture = Sum / Count;
 	return In;
 }
@@ -217,6 +215,7 @@ void AWYSky::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	UWYGame* Game = UWYGame::Get(this);
 	if (!Game) return;
+	bIndoors = Game->IsInside();
 	Model.advance(ReadRules(Game->GetSim()), DeltaTime, Game->Speed);
 	const sky::Look& Look = Model.look();
 
@@ -258,9 +257,11 @@ void AWYSky::DrawLight(const sky::Look& Look)
 		Light->SetWorldRotation((-SkyVector(Towards)).Rotation());
 		Light->SetIntensity(Lux);
 	};
-	Shine(Sun, Look.toSun, Look.sunLux);
-	Shine(Moon, Look.toMoon, Look.moonLux);
-	Shine(Flash, { 0.3f, -0.4f, 0.87f }, Look.flash * FMath::Pow(2.f, Look.exposure) * 3.f);
+	Shine(Sun, Look.toSun, bIndoors ? 0.f : Look.sunLux);
+	Shine(Moon, Look.toMoon, bIndoors ? 0.f : Look.moonLux);
+	// The winery lies deep under the world. There this light is a soft glow from the side of the camera, under the lamps.
+	Shine(Flash, { -0.55f, -0.4f, 0.73f }, bIndoors ? 1.1f : Look.flash * FMath::Pow(2.f, Look.exposure) * 3.f);
+	Flash->SetLightColor(bIndoors ? FLinearColor(1.f, 0.84f, 0.64f) : FLinearColor(0.78f, 0.84f, 1.f));
 	Sun->SetLightColor(SkyColour(Look.sunColour));
 	SkyLight->SetLightColor(SkyColour(Look.skyColour));
 	if (Shadows)
@@ -279,7 +280,7 @@ void AWYSky::DrawLight(const sky::Look& Look)
 void AWYSky::DrawFog(const sky::Look& Look)
 {
 	// Changing the fog rebuilds it, so only do that when the difference can be seen.
-	const float Now[4] = { bIndoors ? 0.f : Look.air.fog, bIndoors ? 0.f : Look.air.mist, bIndoors ? 0.f : Look.air.haze, Look.golden };
+	const float Now[4] = { bIndoors ? 0.f : Look.air.fog, bIndoors ? 0.f : Look.air.mist, bIndoors ? 0.f : Look.air.haze, bIndoors ? 0.f : Look.golden };
 	bool bSame = true;
 	for (int32 i = 0; i < 4; i++) bSame &= FMath::Abs(Now[i] - FogSet[i]) < 0.01f;
 	if (bSame) return;
@@ -364,12 +365,12 @@ void AWYSky::DrawLens(const sky::Look& Look, const FView& View, float Glow)
 {
 	FPostProcessSettings& S = Post->Settings;
 	S.bOverride_AutoExposureMinBrightness = S.bOverride_AutoExposureMaxBrightness = S.bOverride_AutoExposureBias = true;
-	S.AutoExposureMinBrightness = S.AutoExposureMaxBrightness = Look.exposure;      // equal, so the eye never adapts by itself
+	S.AutoExposureMinBrightness = S.AutoExposureMaxBrightness = bIndoors ? -0.3f : Look.exposure;      // equal, so the eye never adapts by itself
 	S.AutoExposureBias = 0.f;
 	S.bOverride_WhiteTemp = true;
-	S.WhiteTemp = Look.kelvin;
+	S.WhiteTemp = bIndoors ? 6500.f : Look.kelvin;
 	S.bOverride_ColorSaturation = S.bOverride_ColorContrast = S.bOverride_ColorGain = true;
-	S.ColorSaturation = FVector4(1, 1, 1, Look.saturation);
+	S.ColorSaturation = FVector4(1, 1, 1, bIndoors ? 1.12f : Look.saturation);
 	S.ColorContrast = FVector4(1, 1, 1, Look.contrast);
 	S.ColorGain = FVector4(Look.tint.x, Look.tint.y, Look.tint.z, 1);
 	S.bOverride_BloomIntensity = S.bOverride_VignetteIntensity = true;

@@ -6,10 +6,11 @@
 ## For other parts
 
 - `AWYSky::Get(this)->GetLook()`: the hour that is shown, `night`, `air.rain`, `air.wind`, `snow`, `temperature` and so on.
-  Use `hour` and `night` from here and not `Sim.dayPart`: nights are short, and when a day takes less than 25 real
-  seconds the sun keeps its own calm rhythm.
+  Use `hour` and `night` from here and not `Sim.dayPart`: a calendar day takes three seconds, so the sun keeps its own calm
+  rhythm of 150 seconds at every speed, with short nights. It stands still while the game is paused.
 - `OnStrike(metres, bearing)`: a lightning strike. Sound can wait `metres / 340` seconds before the thunder.
-- `SetIndoors(true)` while the camera is in the winery room: no clouds, rain, fog, rainbow.
+- In the winery room (`Game->IsInside()`) there is no sun, cloud, rain or fog: only a warm glow of about 1 lux and a fixed
+  exposure, day and night. Lamps of 2 to 15 candela do the rest.
 - `SetFlashes(false)` for players who are sensitive to flashing light.
 - `MPC_World` gets `Autumn, Leaf, Wetness, Snow, Dryness, Wind, Frost, Night` every frame.
 - Full sun is 10 lux and the exposure is fixed per moment, so a lamp of 2 to 15 candela only shows at dusk and at night.
@@ -27,8 +28,8 @@
 
 ## Calendar
 
-`ReadRules` in `WYSky.cpp` is the only place that knows how the game's year maps to months (day 0 is 20 March, 48 days a
-year). Change it there when the calendar of the rules changes.
+`ReadRules` in `WYSky.cpp` is the only place that reads the calendar and the weather of the rules. The state of the ground
+(wet, snow, rime, drought) changes per spell of weather, which lasts `WeatherDays`.
 
 ## Pictures
 
