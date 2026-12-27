@@ -73,12 +73,14 @@ void ViewRig::zoom(float steps, float ax, float ay)
 void ViewRig::orbit(float yawDegrees, float tiltDegrees)
 {
 	wantYaw += yawDegrees;
+	if (swing > 0) wantYaw = limit(wantYaw, -swing, swing);
 	wantTilt = limit(wantTilt + tiltDegrees, -22.f, 28.f);
 }
 void ViewRig::turnStep(int direction)
 {
-	const float at = wantYaw / 45.f;
-	wantYaw = 45.f * (direction > 0 ? std::floor(at + 1.01f) : std::ceil(at - 1.01f));
+	if (swing > 0) { orbit((float)direction * swing, 0); return; }
+	const float at = wantYaw / 60.f;
+	wantYaw = 60.f * (direction > 0 ? std::floor(at + 1.01f) : std::ceil(at - 1.01f));
 }
 
 void ViewRig::goTo(float toX, float toY, float distance)

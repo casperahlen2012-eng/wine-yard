@@ -1,4 +1,4 @@
-"""Runs inside the Unreal editor (see setup.bat). Makes the overlay that lights up fields, borders and building places:
+"""Runs inside the Unreal editor (see setup.bat). Makes the overlay that lights up tiles and people:
 MI_LandView, used by AWYLand. The drawing itself is in land_view.hlsl."""
 import os
 import unreal
@@ -36,10 +36,7 @@ inputs = {
     "WP": (node("WorldPosition"), ""),
     "Depth": (node("SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_SCENE_DEPTH), "Color"),
     "Exposure": (node("EyeAdaptation"), ""),
-    "TileTex": texture("Tiles"), "PlotTex": texture("Plots"),
-    "Sale": vector("Sale"), "SiteBox": vector("SiteBox"), "SiteState": vector("SiteState"),
-    "HoverBox": vector("HoverBox"), "HoverMore": vector("HoverMore"), "ChosenBox": vector("ChosenBox"), "ChosenMore": vector("ChosenMore"),
-    "Veil": vector("Veil", (0.66, 0.72, 0.80, 0.85)),
+    "TileTex": texture("Tiles"), "HoverRing": vector("HoverRing"), "ChosenRing": vector("ChosenRing"),
 }
 def pin(name):
     c = unreal.CustomInput(); c.set_editor_property("input_name", name); return c

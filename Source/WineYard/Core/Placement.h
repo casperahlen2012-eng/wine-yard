@@ -1,49 +1,36 @@
-// What the cursor points at, which fields a drag covers, and where a building fits.
-// Plain C++ without Unreal types, tested in Tests/view_test.cpp.
+// What the cursor points at on the hexagon world, and where a new tile can go.
+// Knows only positions, not the rules, so it is plain C++ and tested in Tests/view_test.cpp.
 #pragma once
+#include <vector>
+#include "HexGrid.h"
 #include "ViewRig.h"
-#include "WineSim.h"
 
 namespace wy
 {
-enum class PickKind : uint8_t { None, Plot, Building, House, Barn, Worker, TileForSale, Outside };
+/// The world as the mouse sees it.
+struct Board
+{
+	struct Tile { hex::Cell cell; float height = 0; };   // height of what stands on it, in metres
+	std::vector<Tile> tiles;                       // the same order as in the rules
+	std::vector<hex::Point> people;
+	int find(hex::Cell c) const;                   // index, or -1
+};
+
+enum class PickKind { None, Empty, Tile, Person };
 struct Pick
 {
 	PickKind kind = PickKind::None;
-	int index = -1;                                // plot, building, worker, or tile (ty * GridTiles + tx)
-	Vec3 at;                                       // where the ray hit
-	bool same(const Pick& o) const { return kind == o.kind && index == o.index; }
+	int index = -1;                                // in Board::tiles or Board::people
+	hex::Cell cell;                                // also for Empty
+	bool same(const Pick& o) const { return kind == o.kind && index == o.index && (kind != PickKind::Empty || cell == o.cell); }
 };
-
 /// `slack` in metres makes people easier to click from far away.
-Pick pick(const Sim& sim, const Ray& ray, float slack = 0.4f);
+Pick pick(const Board& board, const Ray& ray, float slack = 0.4f);
 
-/// Whole metres, with the building inside one block of fields where that is close.
-Site snapSite(Building b, float x, float y, int turn);
-/// Rough height in metres, for picking and for the camera.
-float heightOf(Building b);
-
-/// All fields in the rectangle between two corners, nearest to the first corner first.
-std::vector<int> plotsBetween(float ax, float ay, float bx, float by);
-struct Brush
-{
-	std::vector<int> doable;                       // fields that will get the job, in order
-	std::vector<int> refused;                      // fields of yours where it is not possible
-	float cost = 0;
-	std::string why;                               // reason for the first refusal, when nothing is doable
-};
-/// What a job over several fields would do and cost, with the money that is there now.
-Brush previewOrder(const Sim& sim, Task t, const std::vector<int>& plots, Variety v = Variety::Merlot, bool cutting = false);
-Brush applyOrder(Sim& sim, Task t, const std::vector<int>& plots, Variety v = Variety::Merlot, bool cutting = false);
-Brush previewDrip(const Sim& sim, const std::vector<int>& plots);
-Brush applyDrip(Sim& sim, const std::vector<int>& plots);
-
-/// The outline of the estate as closed loops of corner points in metres, your land on the right-hand side.
-struct Loop { std::vector<float> xy; };
-std::vector<Loop> estateOutline(const Sim& sim);
-std::vector<int> tilesForSale(const Sim& sim);
-void tileCentre(int tile, float& x, float& y);
-int tileAt(float x, float y);                      // -1 outside the world
+/// Free cells that touch the estate: the places for a new tile.
+std::vector<hex::Cell> openCells(const Board& board);
+/// The cells from a to b, both included. Keeps a quick swipe over the fields without gaps.
+std::vector<hex::Cell> cellsBetween(hex::Cell a, hex::Cell b);
 /// Room for the camera: the estate plus a margin.
-ViewLimits estateLimits(const Sim& sim, float margin = 45.f);
+ViewLimits estateLimits(const Board& board, float margin = 14.f);
 }

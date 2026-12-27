@@ -46,41 +46,6 @@ static void saving()
 	for (size_t cut = 0; cut < text.size(); cut += 997) EXPECT(!b.load(text.substr(0, cut)));
 }
 
-static void sites()
-{
-	Sim s(4);
-	EXPECT(!s.canBuildAt(Building::Bees, 93, 8).empty());                   // no money yet
-	s.money = 1e6f;
-	EXPECT(!s.canBuildAt(Building::Bees, 62, 0).empty());                   // the house
-	EXPECT(!s.canBuildAt(Building::Bees, 150, 50).empty());                 // not ours
-	EXPECT(!s.canBuildAt(Building::Bees, 99, 8).empty());                   // sticks out over the border
-	EXPECT(!s.canBuildAt(Building::Bees, 30, -50).empty());                 // old vines
-	EXPECT(!s.canBuildAt(Building::Bees, -50, 50).empty());                 // bushes
-	EXPECT(!s.canBuildAt(Building::FrostGuard, 31, -20.5f).empty());        // the barn door
-	const int field = Sim::plotAt(-50, 50);
-	s.plots[field].state = PlotState::Cleared;
-	EXPECT(s.buildAt(Building::Sheep, -50, 50, 5).empty());
-	EXPECT(s.sites[(int)Building::Sheep].turn == 1 && s.plots[field].state == PlotState::Blocked);
-	EXPECT(!s.order(Task::Till, field).empty());
-	EXPECT(!s.buildAt(Building::Sheep, 93, -8).empty());                    // only one of each
-	// Someone else on the usual place: the building moves to a free place nearby.
-	EXPECT(s.buildAt(Building::WeatherStation, 93, 8).empty());
-	EXPECT(s.build(Building::Bees).empty());
-	const Site bees = s.sites[(int)Building::Bees];
-	EXPECT(std::hypot(bees.x - 93, bees.y - 8) > 1 && std::hypot(bees.x - 93, bees.y - 8) < 30);
-	Sim t(9);
-	EXPECT(t.load(s.save()) && t.sites[(int)Building::Bees].x == bees.x && t.sites[(int)Building::Sheep].turn == 1);
-	// Saves from before buildings could be placed end earlier and still load.
-	std::string text = Sim(2).save();
-	int words = 1 + 3 * (int)Building::Count;
-	size_t end = text.size() - 1;
-	while (words--) end = text.rfind(' ', end - 1);
-	EXPECT(t.load(text.substr(0, end + 1)) && t.sites[(int)Building::Bees].x == 93);
-	// Turned round, the long side lies the other way.
-	const Footprint a = Sim::footprintAt(Building::TankHall, {0, 0, 0}), b = Sim::footprintAt(Building::TankHall, {0, 0, 3});
-	EXPECT(a.halfX == b.halfY && a.halfY == b.halfX);
-}
-
 static void walking()
 {
 	Sim s(5);
@@ -143,7 +108,7 @@ static void career(uint32_t seed, bool print)
 
 int main()
 {
-	basics(); saving(); sites(); walking();
+	basics(); saving(); walking();
 	for (uint32_t seed = 1; seed <= 6; seed++) { std::printf("spel %u\n", seed); career(seed, seed <= 3); }
 	std::printf("alles goed\n");
 }

@@ -60,7 +60,6 @@ Sim::Sim(uint32_t seed)
 	tiles.assign(GridTiles * GridTiles, 0);
 	for (int tx = 2; tx < 4; tx++) for (int ty = 2; ty < 4; ty++) tiles[ty * GridTiles + tx] = 1;
 	buildings.assign((int)Building::Count, 0);
-	for (int b = 0; b < (int)Building::Count; b++) sites.push_back({info((Building)b).x, info((Building)b).y, 0});
 	upgrades.assign((int)Upgrade::Count, 0);
 	marketIndex.assign((int)Variety::Count, 1.f);
 	demand.assign((int)Variety::Count, 1.f);
@@ -504,86 +503,16 @@ float Sim::seedPrice(Variety v, bool cutting) const
 	return has(Building::Nursery) ? c * 0.5f : c;
 }
 float Sim::upgradeCost(Upgrade u) const { return level(u) >= info(u).maxLevel ? 0.f : info(u).cost[level(u)]; }
-Footprint Sim::houseFootprint() { return {House.x, House.y, House.hx, House.hy}; }
-Footprint Sim::barnFootprint() { return {Barn.x, Barn.y, Barn.hx, Barn.hy}; }
-Footprint Sim::footprintAt(Building b, const Site& s)
-{
-	const BuildingInfo& i = info(b);
-	return s.turn & 1 ? Footprint{s.x, s.y, i.halfY, i.halfX} : Footprint{s.x, s.y, i.halfX, i.halfY};
-}
-std::vector<int> Sim::plotsUnder(const Footprint& f)
-{
-	std::vector<int> out;
-	for (int i = 0; i < GridPlots * GridPlots; i++)
-	{
-		float x, y;
-		plotCentre(i, x, y);
-		if (std::fabs(x - f.x) < PlotSize * 0.5f + f.halfX - 0.01f && std::fabs(y - f.y) < PlotSize * 0.5f + f.halfY - 0.01f) out.push_back(i);
-	}
-	return out;
-}
-
-std::string Sim::canBuildAt(Building b, float x, float y, int turn) const
-{
-	if (has(b)) return "Dit gebouw staat er al.";
-	const Footprint f = footprintAt(b, {x, y, turn});
-	for (float cx : {f.x - f.halfX, f.x + f.halfX}) for (float cy : {f.y - f.halfY, f.y + f.halfY})
-		if (!plotOwned(plotAt(cx, cy))) return "Dit stuk grond is niet van jou.";
-	auto tooClose = [&](const Footprint& o, float gap) { return std::fabs(f.x - o.x) < f.halfX + o.halfX + gap && std::fabs(f.y - o.y) < f.halfY + o.halfY + gap; };
-	if (tooClose(houseFootprint(), 2.f)) return "Te dicht bij het wijnhuis.";
-	if (tooClose(barnFootprint(), 2.f)) return "Te dicht bij de oude schuur.";
-	for (int o = 0; o < (int)Building::Count; o++)
-		if (has((Building)o) && tooClose(footprint((Building)o), 1.5f)) return std::string("Te dicht bij: ") + info((Building)o).name + ".";
-	for (int p : plotsUnder(f))
-	{
-		if (plots[p].planted()) return "Hier staan wijnstokken.";
-		if (plots[p].state == PlotState::Overgrown) return "Ruim eerst het struikgewas.";
-		if (jobForPlot(p)) return "Hier wordt nog gewerkt.";
-	}
-	float low = 1e9f, high = -1e9f;
-	for (int i = 0; i < 25; i++)
-	{
-		const float h = terrainHeight(f.x + f.halfX * ((float)(i % 5) * 0.5f - 1.f), f.y + f.halfY * ((float)(i / 5) * 0.5f - 1.f));
-		low = std::fmin(low, h); high = std::fmax(high, h);
-	}
-	if (high - low > 1.2f) return "De grond is hier te steil.";
-	if (std::fabs(BarnDoorX - f.x) < f.halfX + 2.f && std::fabs(BarnDoorY - f.y) < f.halfY + 2.f) return "Zo kan niemand meer bij de schuurdeur.";
-	return money < info(b).cost ? "Je hebt " + euro(info(b).cost) + " nodig." : "";
-}
-std::string Sim::buildAt(Building b, float x, float y, int turn)
-{
-	turn = ((turn % 4) + 4) % 4;
-	std::string why = canBuildAt(b, x, y, turn);
-	if (!why.empty()) return why;
-	money -= info(b).cost;
-	buildings[(int)b] = 1;
-	sites[(int)b] = {x, y, turn};
-	// The land under it is no longer a field.
-	const Footprint f = footprint(b);
-	for (int p : plotsUnder(f)) plots[p].state = PlotState::Blocked;
-	// Nobody gets walled in: people who stand here step aside, and everyone finds a new way.
-	for (Worker& w : workers)
-	{
-		if (std::fabs(w.x - f.x) < f.halfX + 0.6f && std::fabs(w.y - f.y) < f.halfY + 0.6f)
-			w.x = f.x + (w.x < f.x ? -1.f : 1.f) * (f.halfX + 0.8f);
-		if (w.path.size() >= 2) route(w, w.path[w.path.size() - 2], w.path.back());
-	}
-	plotRevision++;
-	notes.push_back({Tone::Good, info(b).name, "Het staat er. " + std::string(info(b).blurb), x, y, true});
-	return "";
-}
 std::string Sim::build(Building b)
 {
-	const std::string why = canBuildAt(b, info(b).x, info(b).y);
-	if (why.empty() || has(b) || money < info(b).cost) return why.empty() ? buildAt(b, info(b).x, info(b).y) : why;
-	// The usual place is taken by something the player put there.
-	Site best; float bestD = 1e9f;
-	for (float x = -WorldHalf + 2; x < WorldHalf; x += 4) for (float y = -WorldHalf + 2; y < WorldHalf; y += 4)
-	{
-		const float d = std::hypot(x - info(b).x, y - info(b).y);
-		if (d < bestD && canBuildAt(b, x, y).empty()) { bestD = d; best = {x, y, 0}; }
-	}
-	return bestD < 1e9f ? buildAt(b, best.x, best.y) : why;
+	if (has(b)) return "Dit gebouw staat er al.";
+	if (money < info(b).cost) return "Je hebt " + euro(info(b).cost) + " nodig.";
+	money -= info(b).cost;
+	buildings[(int)b] = 1;
+	plotRevision++;
+	Note n{Tone::Good, info(b).name, "Het staat er. " + std::string(info(b).blurb), info(b).x, info(b).y, true};
+	notes.push_back(n);
+	return "";
 }
 std::string Sim::upgrade(Upgrade u)
 {
@@ -851,10 +780,7 @@ bool Sim::walkable(float x, float y) const
 	auto hit = [&](const Rect& r) { return std::fabs(x - r.x) < r.hx + 0.6f && std::fabs(y - r.y) < r.hy + 0.6f; };
 	if (hit(House) || hit(Barn)) return false;
 	for (int b = 0; b < (int)Building::Count; b++)
-	{
-		const Footprint f = footprint((Building)b);
-		if (buildings[b] && hit({f.x, f.y, f.halfX, f.halfY})) return false;
-	}
+		if (buildings[b] && hit({info((Building)b).x, info((Building)b).y, info((Building)b).halfX, info((Building)b).halfY})) return false;
 	return true;
 }
 
@@ -1070,7 +996,6 @@ struct Writer
 	std::string out;
 	static constexpr bool reading = false;
 	bool ok = true;
-	bool more() const { return true; }
 	void number(double v) { char b[40]; std::snprintf(b, sizeof b, "%.9g ", v); out += b; }
 	template <class T> void operator()(T& v) { number((double)v); }
 	void operator()(std::string& s) { number((double)s.size()); out += s; out += ' '; }
@@ -1082,7 +1007,6 @@ struct Reader
 	const char* p; const char* end;
 	static constexpr bool reading = true;
 	bool ok = true;
-	bool more() const { return ok && p < end; }
 	double number()
 	{
 		if (!ok || p >= end) { ok = false; return 0; }
@@ -1131,7 +1055,6 @@ template <class A> void Sim::io(A& a)
 	list(a, wines, [&](WineLot& l) { a(l.id); a.enumeration(l.variety); a(l.vintage); a(l.litres); a(l.quality); a(l.days); a(l.fermenting); a(l.barrel); a(l.gained); });
 	list(a, bottles, [&](BottleLot& b) { a(b.id); a.enumeration(b.variety); a(b.vintage); a(b.count); a(b.quality); a(b.gained); a(b.old); });
 	list(a, contracts, [&](Contract& c) { a(c.id); a(c.client); a(c.variety); a(c.count); a(c.minQuality); a(c.daysLeft); a(c.pricePer); a(c.accepted); });
-	if (a.more()) list(a, sites, [&](Site& p) { a(p.x); a(p.y); a(p.turn); });   // older saves end before this
 }
 std::string Sim::save() const
 {
@@ -1148,7 +1071,7 @@ bool Sim::load(const std::string& text)
 	s.io(r);
 	const bool sound = r.ok && s.plots.size() == plots.size() && s.tiles.size() == tiles.size() && s.buildings.size() == buildings.size()
 		&& s.upgrades.size() == upgrades.size() && s.marketIndex.size() == marketIndex.size() && s.demand.size() == demand.size()
-		&& s.sites.size() == sites.size() && s.forecast.size() == 5 && !s.workers.empty();
+		&& s.forecast.size() == 5 && !s.workers.empty();
 	if (!sound) return false;
 	s.notes.clear();
 	s.plotRevision = plotRevision + 1;

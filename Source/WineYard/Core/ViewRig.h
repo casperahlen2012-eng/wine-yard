@@ -29,7 +29,9 @@ public:
 	void zoom(float steps, float anchorX, float anchorY);
 	void zoom(float steps);
 	void orbit(float yawDegrees, float tiltDegrees);
-	/// Turns to the next multiple of 45 degrees.
+	/// Keeps the view within so many degrees of yaw 0, for a room that is open on one side. 0 lets it turn freely.
+	void setSwing(float degrees) { swing = degrees; }
+	/// Turns to the next multiple of 60 degrees.
 	void turnStep(int direction);
 	/// Glides to a place. A distance of 0 keeps the current one.
 	void goTo(float x, float y, float distance = 0);
@@ -53,6 +55,7 @@ private:
 	float wantX = 0, wantY = 0, wantYaw = 0, wantTilt = 0, wantLog = 4;
 	float speedX = 0, speedY = 0;
 	float anchorX = 0, anchorY = 0;
+	float swing = 0;
 	bool anchored = false;
 };
 

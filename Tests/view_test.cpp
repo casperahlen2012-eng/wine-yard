@@ -43,10 +43,14 @@ static void camera()
 	f.goTo(0, 0, 50); s.goTo(0, 0, 50);
 	run(f, 0.5f, 1 / 120.f); run(s, 0.5f, 1 / 30.f);
 	EXPECT(close(f.focus().x, s.focus().x, 4) && close(f.distance(), s.distance(), 4));
-	r.jump(0, 0, 60, 10); r.turnStep(1); run(r, 3); EXPECT(close(r.yaw(), 45, 0.1f));
-	r.turnStep(1); run(r, 3); EXPECT(close(r.yaw(), 90, 0.1f));
-	r.turnStep(-1); run(r, 3); EXPECT(close(r.yaw(), 45, 0.1f));
+	r.jump(0, 0, 60, 10); r.turnStep(1); run(r, 3); EXPECT(close(r.yaw(), 60, 0.1f));
+	r.turnStep(1); run(r, 3); EXPECT(close(r.yaw(), 120, 0.1f));
+	r.turnStep(-1); run(r, 3); EXPECT(close(r.yaw(), 60, 0.1f));
 	run(r, 2); EXPECT(r.settled());
+	ViewRig room;
+	room.setSwing(28); room.jump(0, 0, 25, 0);
+	room.orbit(-90, 0); run(room, 2); EXPECT(close(room.yaw(), -28, 0.1f));
+	room.turnStep(1); room.turnStep(1); room.turnStep(1); run(room, 2); EXPECT(close(room.yaw(), 28, 0.1f));
 	// The camera stays above the ground, also tilted as low as it goes.
 	r.jump(0, 0, 14, 0); r.orbit(0, -90); run(r, 2);
 	EXPECT(r.camera().z > 3);
@@ -81,96 +85,56 @@ static void hexagons()
 
 static Ray down(float x, float y) { return {{x, y, 200}, {0, 0, -1}}; }
 
+static Board start()
+{
+	Board b;
+	b.tiles = {{{0, 0}, 7}, {{1, 0}, 0}, {{0, 1}, 0}, {{-1, 1}, 0}};
+	return b;
+}
+
 static void picking()
 {
-	Sim s(1);
-	EXPECT(pick(s, down(62, 0)).kind == PickKind::House);
-	EXPECT(pick(s, down(42, -29)).kind == PickKind::Barn);
-	Pick p = pick(s, down(-50, 50));
-	EXPECT(p.kind == PickKind::Plot && p.index == Sim::plotAt(-50, 50));
-	p = pick(s, down(150, 50));
-	EXPECT(p.kind == PickKind::TileForSale && p.index == 3 * GridTiles + 4);
-	EXPECT(pick(s, down(150, 150)).kind == PickKind::Outside);
-	EXPECT(pick(s, down(s.workers[0].x, s.workers[0].y)).kind == PickKind::Worker);
-	EXPECT(pick(s, down(13, 30)).kind == PickKind::Plot);
-	s.money = 1e6f; s.build(Building::TastingRoom);
-	p = pick(s, down(13, 30));
-	EXPECT(p.kind == PickKind::Building && p.index == (int)Building::TastingRoom);
-	EXPECT(pick(s, {{0, 0, 50}, {0, 0, 1}}).kind == PickKind::None);
+	Board b = start();
+	EXPECT(pick(b, down(0, 0)).kind == PickKind::Tile && pick(b, down(0, 0)).index == 0);
+	EXPECT(pick(b, down(18, 10)).index == 1);
+	Pick p = pick(b, down(-18, -10));
+	EXPECT(p.kind == PickKind::Empty && p.cell == (hex::Cell{-1, 0}));
+	EXPECT(pick(b, {{0, 0, 50}, {0, 0, 1}}).kind == PickKind::None);
+	// Looking along +x at the roof, over the house to the tile behind it: the house wins.
+	const float n = std::sqrt(2.f);
+	p = pick(b, {{-20, 0, 25}, {1 / n, 0, -1 / n}});
+	EXPECT(p.kind == PickKind::Tile && p.index == 0);
+	b.people = {{18, 14}};
+	EXPECT(pick(b, down(18, 14)).kind == PickKind::Person);
+	EXPECT(pick(b, down(18, 16)).kind == PickKind::Tile && pick(b, down(18, 16), 2.f).kind == PickKind::Person);
 }
 
-static void placing()
+static void growing()
 {
-	Site snapped = snapSite(Building::WaterTower, 19.6f, 0.2f, -1);
-	EXPECT(snapped.turn == 3 && Sim::plotsUnder(Sim::footprintAt(Building::WaterTower, snapped)).size() == 1);
-	Sim s(1);
-	s.money = 1e6f;
-	for (int i = 0; i < (int)s.plots.size(); i++) if (s.plots[i].state == PlotState::Overgrown) s.plots[i].state = PlotState::Cleared;
-	// Snapped buildings of every kind fit somewhere on flat open land, in every direction.
-	for (int b = 0; b < (int)Building::Count; b++) for (int turn = 0; turn < 4; turn++)
+	Board b = start();
+	std::vector<hex::Cell> open = openCells(b);
+	for (hex::Cell c : open)
 	{
-		snapped = snapSite((Building)b, -30, 10, turn);
-		EXPECT(s.canBuildAt((Building)b, snapped.x, snapped.y, snapped.turn).empty());
+		EXPECT(b.find(c) < 0);
+		bool touches = false;
+		for (int side = 0; side < 6; side++) touches |= b.find(hex::neighbour(c, side)) >= 0;
+		EXPECT(touches);
 	}
-	EXPECT(s.buildAt(Building::TankHall, -30, 10, 1).empty());
-	EXPECT(pick(s, down(-30, 18)).kind == PickKind::Building);      // 9 m half length now lies along y
-	EXPECT(pick(s, down(-22, 10)).kind == PickKind::Plot);
-}
-
-static void brushing()
-{
-	EXPECT(plotsBetween(-95, -95, -55, -55).size() == 9);
-	EXPECT(plotsBetween(-55, -55, -95, -95)[0] == Sim::plotAt(-55, -55));
-	Sim s(1);
-	Brush b = applyOrder(s, Task::Clear, plotsBetween(-95, 5, -45, 25));
-	EXPECT(b.doable.size() == 6 && s.jobs.size() == 6);
-	EXPECT(applyOrder(s, Task::Clear, plotsBetween(-95, 5, -45, 25)).doable.empty());
-	for (float x = -90; x < 0; x += 20) s.plots[Sim::plotAt(x, 90)].state = PlotState::Tilled;
-	b = previewOrder(s, Task::Plant, plotsBetween(-90, 90, -10, 90), Variety::Merlot);
-	EXPECT(b.doable.size() == 5 && b.cost == 200);
-	s.money = 90;
-	b = applyOrder(s, Task::Plant, plotsBetween(-90, 90, -10, 90), Variety::Merlot);
-	EXPECT(b.doable.size() == 2 && b.refused.size() == 3 && close(s.money, 10, 0.01f));
-	EXPECT(b.doable[0] == Sim::plotAt(-90, 90));
-	EXPECT(!previewDrip(s, plotsBetween(30, -50, 30, -90)).why.empty());
-	s.buildings[(int)Building::WaterTower] = 1; s.money = 300;
-	b = applyDrip(s, plotsBetween(30, -50, 30, -90));
-	EXPECT(b.doable.size() == 2 && close(s.money, 20, 0.01f) && s.plots[Sim::plotAt(30, -50)].drip);
-}
-
-static float area(const Loop& l)
-{
-	float a = 0;
-	const size_t n = l.xy.size();
-	for (size_t i = 0; i < n; i += 2) a += l.xy[i] * l.xy[(i + 3) % n] - l.xy[(i + 2) % n] * l.xy[i + 1];
-	return a / 2;
-}
-
-static void tiles()
-{
-	Sim s(1);
-	EXPECT(tilesForSale(s).size() == 8);
-	auto loops = estateOutline(s);
-	EXPECT(loops.size() == 1 && loops[0].xy.size() == 8 && close(area(loops[0]), 40000, 1));
-	s.money = 1e6f;
-	EXPECT(s.buyTile(4, 2).empty());
-	loops = estateOutline(s);
-	EXPECT(loops.size() == 1 && loops[0].xy.size() == 12 && close(area(loops[0]), 50000, 1));
-	EXPECT(close(estateLimits(s, 0).maxX, 200, 0.1f) && close(estateLimits(s, 0).minX, -100, 0.1f));
-	// A ring with a hole, and a tile that touches only at a corner. The areas still add up.
-	for (int seed = 1; seed < 400; seed++)
+	EXPECT(open.size() == 10);
+	b.tiles.resize(1);
+	EXPECT(openCells(b).size() == 6);
+	for (int q = -6; q <= 6; q++) for (int r = -6; r <= 6; r++)
 	{
-		std::srand(seed);
-		int n = 0;
-		for (auto& t : s.tiles) n += t = std::rand() % 2;
-		float sum = 0;
-		for (const Loop& l : estateOutline(s)) sum += area(l);
-		EXPECT(close(sum, n * 10000.f, 1));
+		const std::vector<hex::Cell> line = cellsBetween({1, -2}, {q, r});
+		EXPECT(line.front() == (hex::Cell{1, -2}) && line.back() == (hex::Cell{q, r}));
+		for (size_t i = 1; i < line.size(); i++) EXPECT(hex::distance(line[i - 1], line[i]) == 1);
 	}
+	const ViewLimits l = estateLimits(start(), 0);
+	EXPECT(close(l.minX, -18, 0.1f) && close(l.maxX, 18, 0.1f) && l.farthest >= 110);
 }
 
 int main()
 {
-	camera(); hexagons(); picking(); placing(); brushing(); tiles();
+	camera(); hexagons(); picking(); growing();
 	std::puts("view: all good");
 }
