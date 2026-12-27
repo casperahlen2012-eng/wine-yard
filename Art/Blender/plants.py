@@ -96,7 +96,12 @@ def vine_wood(name, seed, age=1.0):
         p = trunk[r.integers(3, len(trunk))]; m.ball(p + r.normal(0, 0.02, 3), r.uniform(0.024, 0.042), "Bark", 7, 5)
     for a, ar in arms:
         m.tube(a, ar, "Bark", 7)
-    for c in canes:
+    return m
+
+def vine_canes(name, seed, age=1.0):
+    """The shoots of this year; pruning takes them away."""
+    m = Mesh(name)
+    for c in vine_skeleton(seed, age)[3]:
         m.tube(c, np.linspace(0.0058, 0.0025, len(c)), "Cane", 4, False)
     return m
 
@@ -290,6 +295,8 @@ def all_plants():
     for i in range(3):
         yield vine_wood(f"SM_Vine_Wood_{'ABC'[i]}", i, 1.0)
         yield vine_leaves(f"SM_Vine_Leaves_{'ABC'[i]}", i, 34, 0.15)
+        yield vine_canes(f"SM_Vine_Canes_{'ABC'[i]}", i)
+        yield vine_leaves(f"SM_Vine_Half_{'ABC'[i]}", i, 21, 0.118, 0.12)
         yield vine_leaves(f"SM_Vine_Spring_{'ABC'[i]}", i, 9, 0.085, 0.07)
         yield grapes(f"SM_Vine_Grapes_{'ABC'[i]}", i)
     yield vine_wood("SM_Vine_Old_Wood", 21, 1.9)
@@ -305,7 +312,7 @@ if __name__ == "__main__":
     if "--preview" in sys.argv:
         for i in range(-3, 4):
             for k in range(2):
-                for nm in (vine_wood("w", i % 3), vine_leaves("l", i % 3, 27, .155), grapes("g", i % 3)):
+                for nm in (vine_wood("w", i % 3), vine_canes("c", i % 3), vine_leaves("l", i % 3, 27, .155), grapes("g", i % 3)):
                     M = Mesh("x"); M.merge(nm, (i * SPACING, k * 2.05, 0)); M.build()
             blades(Mesh("gr"), "GrassBlade", 300, .5, .2, .005, np.random.default_rng(i + 5), centre=(i, 1)).build()
         for k in range(2):

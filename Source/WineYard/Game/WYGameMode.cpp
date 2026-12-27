@@ -19,7 +19,7 @@ void AWYGameMode::StartPlay()
 {
 	static const TCHAR* Parts[] = {
 		TEXT("WYTerrain"), TEXT("WYSky"), TEXT("WYVineyard"), TEXT("WYEstate"), TEXT("WYEquipment"),
-		TEXT("WYCrew"), TEXT("WYLand"), TEXT("WYAudio"), TEXT("WYStory") };
+		TEXT("WYCrew"), TEXT("WYLand"), TEXT("WYAudio"), TEXT("WYStory"), TEXT("WYPreview") };
 	for (const TCHAR* Name : Parts)
 		if (UClass* C = Part(Name)) GetWorld()->SpawnActor<AActor>(C);
 	Super::StartPlay();

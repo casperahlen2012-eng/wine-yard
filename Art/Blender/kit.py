@@ -103,7 +103,8 @@ class Mesh:
                     F.append([idx[tuple(s0), o1], idx[tuple(s1), o1], idx[tuple(s1), o2], idx[tuple(s0), o2]])
             T = [[idx[s, 0], idx[s, 1], idx[s, 2]] for s in np.ndindex(2, 2, 2)]
         V = np.array(V)
-        F = self._outward(V, np.array(F))
+        mirrored = R is not None and np.linalg.det(R) < 0      # wall frames are left-handed
+        F = self._outward(V, np.array(F), mirrored)
         rng = np.random.default_rng(seed if seed is not None else abs(hash(tuple(np.round(c, 3)))) % 2**32)
         off = rng.random(2) * 5 if grain else (0, 0)
         def uv(FF):
@@ -119,14 +120,14 @@ class Mesh:
         W = (V if R is None else V @ np.asarray(R).T) + np.asarray(c, float)
         self.add(W, F, mat, uv(F))
         if len(T):
-            T = self._outward(V, np.array(T))
+            T = self._outward(V, np.array(T), mirrored)
             self.add(W, T, mat, uv(T))
         return self
 
     @staticmethod
-    def _outward(V, F):
+    def _outward(V, F, mirrored=False):
         n = face_normals(V, F)
-        flip = np.einsum("ij,ij->i", n, V[F].mean(1)) < 0
+        flip = (np.einsum("ij,ij->i", n, V[F].mean(1)) < 0) != mirrored
         F = F.copy()
         F[flip] = F[flip][:, ::-1]
         return F
@@ -204,7 +205,8 @@ class Mesh:
     def triangles(self):
         return sum(len(F) * (F.shape[1] - 2) for _, F, *_ in self.parts)
 
-    def build(self):
+    def build(self, bare=False):
+        """bare gives materials that are only a name, for the game."""
         import bpy
         for o in [o for o in bpy.data.objects if o.name in ("Cube", "Light", "Camera")]:
             bpy.data.objects.remove(o)
@@ -222,7 +224,7 @@ class Mesh:
         me.loops.add(len(loops)); me.loops.foreach_set("vertex_index", loops.astype(np.int32))
         me.polygons.add(len(starts)); me.polygons.foreach_set("loop_start", starts.astype(np.int32))
         for m in self.mats:
-            me.materials.append(material(m))
+            me.materials.append(name_only(m) if bare else material(m))
         me.polygons.foreach_set("material_index", np.concatenate(mats).astype(np.int32))
         me.polygons.foreach_set("use_smooth", np.concatenate(smooth).astype(bool))
         layer = me.uv_layers.new(name="UVMap")
@@ -239,22 +241,36 @@ class Mesh:
         os.makedirs(folder, exist_ok=True)
         for o in list(bpy.data.objects):
             o.select_set(False)
-        ob = self.build()
+        ob = self.build(bare=True)
         ob.select_set(True)
         bpy.context.view_layer.objects.active = ob
         bpy.ops.export_scene.gltf(filepath=os.path.join(folder, self.name + ".glb"), export_format="GLB", use_selection=True,
-                                  export_materials="PLACEHOLDER", export_yup=True, export_animations=False)
+                                  export_materials="EXPORT", export_image_format="NONE", export_yup=True, export_animations=False)
         bpy.data.objects.remove(ob)
         print(f"{self.name}: {self.triangles()} triangles", flush=True)
 
 from looks import LOOKS
+
+def name_only(name):
+    """A material without photos: the glb then carries the slot name and nothing else."""
+    import bpy
+    m = bpy.data.materials.get(name)
+    if m and not m.get("bare"):
+        m.name = name + "_preview"
+        m = None
+    if not m:
+        if name not in LOOKS:
+            raise KeyError(f"slot {name} is not in looks.py or a looks_<area>.py")
+        m = bpy.data.materials.new(name)
+        m["bare"] = True
+    return m
 
 def material(name):
     """Preview material for renders in Blender. The game gets its own in Tools/import_assets.py."""
     import bpy
     if name in bpy.data.materials:
         return bpy.data.materials[name]
-    photo, size, colour, rough, metal = LOOKS[name]
+    photo, size, colour, rough, metal = LOOKS[name][:5]
     m = bpy.data.materials.new(name); m.use_nodes = True
     nt = m.node_tree; b = nt.nodes["Principled BSDF"]
     b.inputs["Roughness"].default_value = rough; b.inputs["Metallic"].default_value = metal
