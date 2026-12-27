@@ -1,4 +1,4 @@
-// Grandmother's house in every stage of its restoration, the old barn, and the buildings the player adds.
+// The building on every tile that has one. New buildings pop out of the ground.
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
@@ -18,14 +18,11 @@ public:
 private:
 	struct FPiece
 	{
+		FString Name;
+		int32 Turn = 0;
+		float Shown = 1.f;             // 0..1 while it pops up
 		TWeakObjectPtr<UStaticMeshComponent> Component;
-		TFunction<bool()> Visible;
-		float Shown = 0.f;             // 0 hidden, 1 standing; in between it rises from the ground
 	};
-	TArray<FPiece> Pieces;
-	bool bSettled = false;
-
-	void Add(const TCHAR* Mesh, float X, float Y, float Yaw, TFunction<bool()> Visible);
-	void Refresh();
-	void Jump();                       // after loading there is nothing to animate
+	TMap<int32, FPiece> Pieces;        // by tile
+	void Refresh(bool bPop);
 };
