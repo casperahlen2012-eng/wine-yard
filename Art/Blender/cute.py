@@ -26,7 +26,7 @@ class Face:
     def plate(self, pts, back, front, mat, edge=None):
         """Flat shape from (u, z) points, with thickness."""
         P = np.array([self.at(u, z, front) for u, z in pts]); B = np.array([self.at(u, z, back) for u, z in pts]); n = len(pts); V = np.concatenate([P, B]); mid = V.mean(0)
-        F = np.array([list(range(n))]); nrm = np.cross(P[1] - P[0], P[2] - P[0]) if n < 5 else sum(np.cross(P[i] - P[0], P[i + 1] - P[0]) for i in range(1, n - 1))
+        F = np.array([list(range(n))]); nrm = sum(np.cross(P[i] - P[0], P[i + 1] - P[0]) for i in range(1, n - 1))
         self.M.add(V, F if np.dot(nrm, self.n) > 0 else F[:, ::-1], mat)
         for i in range(n):
             j = (i + 1) % n; q = np.array([[i, j, j + n, i + n]]); m = V[q[0]]
@@ -47,7 +47,14 @@ def place(M, T, at, turn=0, scale=1.0): return M.merge(T, (*at, 0)[:3], rot(0, 0
 
 # ------------------------------------------------------------------ roofs
 def bent(M, T, f):
-    for V, F, uv, m, s in T.parts: M.add(f(V), F, T.mats[m], uv, s)
+    """Adds T after moving every point through f, and keeps the outside out where f mirrors."""
+    o, x, y, z = f(np.array([[0.5, 0.5, 0], [0.51, 0.5, 0], [0.5, 0.51, 0], [0.5, 0.5, 0.01]])); back = np.dot(np.cross(x - o, y - o), z - o) < 0
+    for V, F, uv, m, s in T.parts: M.add(f(V), F[:, ::-1] if back else F, T.mats[m], uv[:, ::-1] if back else uv, s)
+
+def shingle(T, c, size, mat, R):
+    """One tile: the visible sides only, with a soft edge. Local Y runs up the roof."""
+    w, l, h = np.asarray(size) / 2; e = 0.035; V = np.array([[-w, -l, -h], [w, -l, -h], [w, l, -h], [-w, l, -h], [-w, -l, h - e], [w, -l, h - e], [w, l, h - e], [-w, l, h - e], [e - w, e - l, h], [w - e, e - l, h], [w - e, l, h], [e - w, l, h]])
+    T.add(V @ R.T + c, [[0, 1, 5, 4], [1, 2, 6, 5], [3, 0, 4, 7], [4, 5, 9, 8], [5, 6, 10, 9], [7, 4, 8, 11], [8, 9, 10, 11]], mat)
 
 def shingles(M, a0, width, length, f, colour, r, step=0.52, wide=0.62, thick=0.13, cut=None):
     """Rows of fat tiles on a surface f(along, up, height). cut(up) gives the (left, right) limits of a hipped side."""
@@ -59,7 +66,7 @@ def shingles(M, a0, width, length, f, colour, r, step=0.52, wide=0.62, thick=0.1
             if hi - b < wide * 0.35: b = hi; x = hi
             if b - a < 0.08: continue
             k = r.choice(3, p=[0.5, 0.27, 0.23]); L = step * 1.28 + r.uniform(-0.02, 0.05)
-            T.box(((a + b) / 2, i * step + L / 2 - 0.10, thick / 2 + 0.03 + r.uniform(0, 0.02)), (b - a - 0.025, L, thick), f"Roof{colour}{'ABC'[k]}", rot(-5.5 + r.normal(0, 0.5), 0, r.normal(0, 0.7)), 0.035)
+            shingle(T, ((a + b) / 2, i * step + L / 2 - 0.10, thick / 2 + 0.03 + r.uniform(0, 0.02)), (b - a - 0.025, L, thick), f"Roof{colour}{'ABC'[k]}", rot(-5.5 + r.normal(0, 0.5), 0, r.normal(0, 0.7)))
     bent(M, T, f)
 
 def surface(p0, along, up_dir, L, W, sag=0.12, flare=0.22):
@@ -89,8 +96,8 @@ def grid(w, l, n, m, mat, z0=-0.11, z1=0.03):
     """Slab in roof coordinates with enough points to bend."""
     T = Mesh("g"); a, s = np.meshgrid(np.linspace(0, w, n + 1), np.linspace(0, l, m + 1)); k = n + 1
     F = np.array([[j * k + i, j * k + i + 1, (j + 1) * k + i + 1, (j + 1) * k + i] for j in range(m) for i in range(n)])
-    for z, G in ((z1, F), (z0, F[:, ::-1])): T.add(np.column_stack([a.ravel(), s.ravel(), np.full(a.size, z)]), G, mat); T.add(np.column_stack([a.ravel(), s.ravel(), np.full(a.size, z)]), G[:, ::-1], mat)
-    V = np.array([[w * i / n, 0, z] for z in (z0, z1) for i in range(n + 1)]); T.add(V, [[i, i + 1, i + 1 + k, i + k] for i in range(n)], mat); T.add(V, [[i + k, i + 1 + k, i + 1, i] for i in range(n)], mat)
+    for z, G in ((z1, F), (z0, F[:, ::-1])): T.add(np.column_stack([a.ravel(), s.ravel(), np.full(a.size, z)]), G, mat)
+    V = np.array([[w * i / n, 0, z] for z in (z0, z1) for i in range(n + 1)]); T.add(V, [[i, i + 1, i + 1 + k, i + k] for i in range(n)], mat)
     return T
 
 def hip(M, hx, hy, eave, rise, colour, r, over=0.55, sag=0.08, flare=0.25, under="TimberA"):
@@ -101,7 +108,7 @@ def hip(M, hx, hy, eave, rise, colour, r, over=0.55, sag=0.08, flare=0.25, under
         narrow = (W / 2 - end) / L; shingles(M, 0, W, L, f, colour, r, cut=lambda s: (min(s * narrow, W / 2 - 0.05), max(W - s * narrow, W / 2 + 0.05)))
         T = Mesh("t"); n = 6
         for i in range(n):
-            s0, s1 = L * i / n, L * (i + 1) / n; q = [[s0 * narrow, s0, -.04], [W - s0 * narrow, s0, -.04], [W - s1 * narrow, s1, -.04], [s1 * narrow, s1, -.04]]; T.add(q, [[0, 1, 2, 3]], under); T.add(q, [[3, 2, 1, 0]], under)
+            s0, s1 = L * i / n, L * (i + 1) / n; q = [[s0 * narrow, s0, -.04], [W - s0 * narrow, s0, -.04], [W - s1 * narrow, s1, -.04], [s1 * narrow, s1, -.04]]; T.add(q, [[0, 1, 2, 3]], under); T.add(np.array(q) - [0, 0, 0.08], [[3, 2, 1, 0]], under)
         bent(M, T, f)
     for sx in (-1, 1):
         for sy in (-1, 1): ts = np.linspace(0, 1, 7); ridge_caps(M, [[sx * X * (1 - t), sy * (Y + (k - Y) * t), e + (top - e) * t + 0.14 + flare * (1 - t) ** 3] for t in ts], colour, r, 0.34)
@@ -112,7 +119,7 @@ def lean(M, x0, x1, y0, y1, lo, hi, colour, r):
     L = math.hypot(x1 - x0, hi - lo); f = surface((x0, y0, lo), (0, 1, 0), norm(np.array([x1 - x0, 0, hi - lo])), L, y1 - y0, 0.05, 0.1); bent(M, grid(y1 - y0, L, 6, 3, "TimberA"), f); shingles(M, 0, y1 - y0, L, f, colour, r)
 
 def cone(M, rad, z0, h, colour, r, flare=0.3, sides=14):
-    n = max(3, round(math.hypot(rad, h) / 0.52)); M.lathe([(0, z0 - 0.02), (rad * 0.97, z0 + flare * 0.9), (rad, z0 + flare + 0.05)], "TimberA", sides, smooth=False)
+    n = max(3, round(math.hypot(rad, h) / 0.52)); M.lathe([(0, z0 - 0.02), (rad * 0.97, z0 + flare * 0.9), (rad, z0 + flare + 0.05), (0, z0 + flare + 0.05)], "TimberA", sides, smooth=False)
     for i in range(n):
         t = i / n; q = rad * (1 - t); m = max(5, round(2 * math.pi * q / 0.6)); L = math.hypot(rad, h) / n * 1.35; sl = math.degrees(math.atan2(h - flare, rad)) - 7
         for j in range(m):
@@ -205,7 +212,7 @@ def bush(M, at, s, r, flower=None):
 def flowers(M, c, half, r, mat, n=10, h=0.22):
     for i in range(n):
         p = np.asarray(c, float) + [r.uniform(-1, 1) * half[0], r.uniform(-1, 1) * half[1], 0]; blob(M, p + [0, 0, 0.05], 0.13, "Bush" + "AC"[i % 2], r, 6, 4)
-        q = p + [r.normal(0, .03), r.normal(0, .03), h * r.uniform(0.7, 1.2)]; k = mat if isinstance(mat, str) else mat[i % len(mat)]; [M.ball(q + [math.cos(a) * 0.055, math.sin(a) * 0.055, 0], (0.05, 0.05, 0.03), k, 5, 3) for a in np.linspace(0, 6.28, 6)[:-1]]; M.ball(q + [0, 0, 0.025], 0.035, "PetalYellow" if k != "PetalYellow" else "PetalWhite", 5, 3)
+        q = p + [r.normal(0, .03), r.normal(0, .03), h * r.uniform(0.7, 1.2)]; k = mat if isinstance(mat, str) else mat[i % len(mat)]; M.lathe([(0, -0.04), (0.10, 0.02), (0.045, 0.03), (0, 0.03)], k, 5, q, rot(r.uniform(-20, 20), r.uniform(-25, 5), 0), False); M.lathe([(0.035, 0.025), (0, 0.06)], "PetalYellow" if k != "PetalYellow" else "PetalWhite", 5, q, None, False)
 
 def pot(M, at, r, s=1.0, plant="PetalPink"):
     at = np.array([*at, 0.0][:3]); M.lathe([(0, 0), (0.2 * s, 0), (0.28 * s, 0.34 * s), (0.34 * s, 0.35 * s), (0.34 * s, 0.47 * s), (0.27 * s, 0.47 * s), (0, 0.42 * s)], "Pot", 12, at, smooth=False)
@@ -261,7 +268,7 @@ def vine_wall(M, f, u, w, h, r, n=26, grapes=False):
     for i in range(n): t = r.random() ** 0.8; blob(M, f.at(u + r.normal(0, 1) * w * (0.2 + 0.25 * math.sin(t * 3)), 0.15 + t * h, 0.08), r.uniform(0.16, 0.30), "Bush" + "ABC"[r.integers(3)], r, 7, 5, 0.9)
 
 def cloth(M, a, b, drop, mat, r):
-    a, b = np.asarray(a, float), np.asarray(b, float); s = np.linspace(0, 1, 7); d = norm(np.cross(b - a, Z)); V = np.concatenate([a + (b - a) * s[:, None] + d * (0.05 * np.sin(s * 9) * k)[:, None] - Z * drop * k for k in (0, 1)]); F = np.array([[i, i + 1, i + 8, i + 7] for i in range(6)]); M.add(V, F, mat); M.add(V - d * 0.02, F[:, ::-1], mat)
+    a, b = np.asarray(a, float), np.asarray(b, float); s = np.linspace(0, 1, 7); d = norm(np.cross(b - a, Z)); V = np.concatenate([a + (b - a) * s[:, None] + d * (0.05 * np.sin(s * 9) * k)[:, None] - Z * drop * k for k in (0, 1)]); F = np.array([[i, i + 1, i + 8, i + 7] for i in range(6)]); M.add(V, F, mat); side = np.dot(np.cross(V[1] - V[0], V[7] - V[0]), d); M.add(V - d * 0.02 * np.sign(side), F[:, ::-1], mat)
 
 def ground(seed=0):
     """Hexagon for pictures only."""

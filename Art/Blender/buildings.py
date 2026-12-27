@@ -40,9 +40,9 @@ def tank_hall():
     M = on_tile("SM_TankHall", B, (1.6, 0.6), seed=1)
     for i, y in enumerate((-5.9, -7.6)): tank(M, (1.7 + i * 0.1 - 1.6 * i, y), 3.6 - 0.9 * i, 0.95 - 0.1 * i)
     M.tube([(1.7, -5.9, 3.4), (1.7, -5.0, 3.4), (1.7, -4.4, 2.9), (1.7, -3.5, 2.9)], 0.08, "Copper", 7)
-    stones_path(M, (-8.2, 0.6), (-1.9, 0.6), r, 1.9); [barrel(M, p, s=0.95) for p in ((-2.4, 3.4), (-3.3, 3.9), (-2.4, 4.4))]; barrel(M, (-2.55, 3.95, 0.95), lying=True, s=0.9, turn=80)
+    stones_path(M, (-7.9, 0.6), (-1.9, 0.6), r, 1.9); [barrel(M, p, s=0.95) for p in ((-2.4, 3.4), (-3.3, 3.9), (-2.4, 4.4))]; barrel(M, (-2.55, 3.95, 0.95), lying=True, s=0.9, turn=80)
     crate(M, (-2.7, -2.6), r, "GrapeCute", 12); crate(M, (-3.5, -3.1), r, "GrapeCute", -20); crate(M, (-2.75, -2.65, 0.42), r, "GrapeCute", 30)
-    round_tree(M, (5.2, 6.0), r, 1.0); bush(M, (6.2, -3.0), 0.9, r, "PetalWhite"); bush(M, (-1.8, 5.8), 0.7, r, "PetalPink"); return M
+    round_tree(M, (5.0, 5.8), r, 0.95); bush(M, (6.2, -3.0), 0.9, r, "PetalWhite"); bush(M, (-1.8, 5.8), 0.7, r, "PetalPink"); return M
 
 def grapes_sign(f, u, z, r):
     for i, n in enumerate((4, 3, 2, 1)): [f.M.ball(f.at(u + (k - (n - 1) / 2) * 0.17, z + 0.15 - i * 0.15, 0.14), 0.095, "GrapeCute", 8, 5) for k in range(n)]
@@ -78,7 +78,7 @@ def barrel_cellar():
     charm(B, seed=2); M.merge(B, (-2.0, 0, 0))
     for s in (-1, 1):                                             # low side walls that hold the hill
         for i in range(5): M.box((-1.9 + i * 0.85, s * (3.7 + i * 0.35), 0.75 - i * 0.09), (0.9, 0.55, 1.7 - i * 0.18), "Stone" + "ABC"[i % 3], rot(0, 0, s * 22), 0.12)
-    chimney(M, 3.4, 0.6, 3.6, 5.1, r, 0.7); stones_path(M, (-8.2, 0), (-2.4, 0), r, 1.9)
+    chimney(M, 3.4, 0.6, 3.6, 5.1, r, 0.7); stones_path(M, (-7.9, 0), (-2.4, 0), r, 1.9)
     for y in (4.0, 4.95, 5.9): barrel(M, (-3.6, y), lying=True, turn=0)
     for y in (4.48, 5.43): barrel(M, (-3.6, y, 0.80), lying=True)
     barrel(M, (-3.4, -3.3)); barrel(M, (-4.2, -3.9), s=0.85); pot(M, (-3.0, 2.2), r, 1.2, "Box"); pot(M, (-3.0, -2.2), r, 1.2, "Box")
@@ -91,7 +91,7 @@ def worker_house():
     for k in ("left", "right"): window(F[k], 0, 3.25, 0.8, 0.9, "DoorBlue", r); window(F[k], 0, 1.1, 0.95, 1.05, "DoorBlue", r)
     [window(F["back"], u, 1.1) for u in (-1.8, 1.8)]
     gable(B, 2.5, 3.5, 2.9, 2.4, "Rose", r); [dormer(B, -2.05, y, 3.05, "Rose", r, "WallPeach") for y in (-1.75, 1.75)]; chimney(B, 0.9, -2.5, 3.9, 6.1, r)
-    M = on_tile("SM_WorkerHouse", B, (1.8, -0.8), seed=3); stones_path(M, (-8.2, -0.8), (-1.5, -0.8), r, 1.3)
+    M = on_tile("SM_WorkerHouse", B, (1.8, -0.8), seed=3); stones_path(M, (-7.9, -0.8), (-1.5, -0.8), r, 1.3)
     a, b = np.array([-1.6, 4.6, 0]), np.array([3.4, 6.4, 0])         # washing line
     for p, q in ((a, -1), (b, 1)): M.cyl(p, p + [0, 0, 2.1], 0.08, 0.07, "TimberA", 6); M.box(p + [0, 0, 2.0], (0.1, 0.8, 0.1), "TimberA", rot(0, 0, 20), 0.02)
     w = lambda t: a + (b - a) * t + [0, 0, 1.95 - 0.35 * 4 * t * (1 - t) * 0.6]; M.tube([w(t) for t in np.linspace(0, 1, 9)], 0.02, "Rope", 5)
@@ -113,7 +113,7 @@ def table(M, at, r, para="ClothRed"):
     if para:
         M.cyl(p, p + [0, 0, 2.7], 0.05, 0.05, "TimberA", 6)
         for i in range(8):
-            a, b = i * math.pi / 4, (i + 1) * math.pi / 4; e = lambda t, q, z: p + [math.cos(t) * q, math.sin(t) * q, z]; V = [p + [0, 0, 2.95], e(a, 1.5, 2.3), e(b, 1.5, 2.3), e(a, 1.5, 2.1), e(b, 1.5, 2.1)]; m = para if i % 2 else "ClothCream"; M.add(V, [[0, 1, 2]], m); M.add(V, [[0, 2, 1]], m); M.add(V, [[1, 3, 4, 2]], m); M.add(V, [[2, 4, 3, 1]], m)
+            a, b = i * math.pi / 4, (i + 1) * math.pi / 4; e = lambda t, q, z: p + [math.cos(t) * q, math.sin(t) * q, z]; V = [p + [0, 0, 2.95], e(a, 1.5, 2.3), e(b, 1.5, 2.3), e(a, 1.5, 2.1), e(b, 1.5, 2.1)]; m = para if i % 2 else "ClothCream"; V = np.array(V); W = V * [0.99, 0.99, 1] + p * [0.01, 0.01, 0] - [0, 0, 0.02]; M.add(V, [[0, 1, 2]], m); M.add(W, [[0, 2, 1]], m); M.add(V, [[1, 3, 4, 2]], m); M.add(W, [[2, 4, 3, 1]], m)
         M.ball(p + [0, 0, 3.0], 0.09, "Gold", 8, 5)
 
 def tasting_room():
@@ -127,7 +127,7 @@ def tasting_room():
     for x, y in P: M.box((x, y, 1.5), (0.2, 0.2, 3.0), "TimberA", rot(0, 0, 3), 0.04)
     for a, b in ((0, 1), (0, 2), (1, 3)): p, q = np.array([*P[a], 2.95]), np.array([*P[b], 2.95]); t = np.linspace(0, 1, 13); W = p + (q - p) * t[:, None] - Z * (np.abs(np.sin(t * math.pi * 3)) * 0.4)[:, None]; M.tube(W, 0.018, "TimberDark", 5); [M.ball(w - [0, 0, 0.08], 0.085, "Lamp", 7, 5) for w in W[1:-1]]
     table(M, (-3.0, -2.9), r, "ClothRed"); table(M, (-3.0, 2.9), r, "DoorTeal"); barrel(M, (-0.75, 2.0, 0.15), s=0.9); pot(M, (-0.6, -1.5, 0.15), r, 1.2, "Tree"); pot(M, (-4.4, -1.1, 0.15), r, 1.0, "PetalPink"); pot(M, (-4.4, 1.1, 0.15), r, 1.0, "PetalPink")
-    stones_path(M, (-8.2, 0), (-4.8, 0), r, 1.6); sign(M, (-6.3, 2.6), "Wijn", r, turn=-10); round_tree(M, (6.4, 4.8), r, 0.95); pine(M, (6.9, -4.2), r, 1.0); bush(M, (4.5, -5.3), 0.9, r, "PetalPurple"); return M
+    stones_path(M, (-7.9, 0), (-4.8, 0), r, 1.6); sign(M, (-6.3, 2.6), "Wijn", r, turn=-10); round_tree(M, (6.0, 4.5), r, 0.9); pine(M, (6.9, -4.2), r, 1.0); bush(M, (4.5, -5.3), 0.9, r, "PetalPurple"); return M
 
 def water_tower():
     r = R(5); T = Mesh("t")
@@ -140,10 +140,10 @@ def water_tower():
     T.tube([(0, 0, 3.7), (0, 0, 0.9), (0.0, 1.4, 0.7), (0, 2.4, 0.9)], 0.10, "Copper", 7); f = Face(T, (-1.68, 0, 0), 180); f.plate([(0.22 * math.cos(t) , 5.0 + 0.3 * math.sin(t)) for t in np.linspace(-math.pi, 0, 9)] + [(0, 5.55)], 0, 0.12, "WaterCute")
     M = on_tile("SM_WaterTower", T, (1.5, 0), seed=5, taper=0.0, wobble=0.04)
     n = 16                                                         # round pond with stones
-    M.lathe([(0, 0.13), (1.75, 0.13)], "WaterCute", 20, (-3.4, 3.2, 0)) ; [M.box((-3.4 + math.cos(q) * 1.9, 3.2 + math.sin(q) * 1.9, 0.12), (0.5, 0.68, 0.42 + 0.1 * (i % 3)), "Stone" + "ABC"[i % 3], rot(0, 0, math.degrees(q)), 0.11) for i, q in enumerate(np.arange(n) * 2 * math.pi / n)]
+    M.lathe([(1.75, 0.13), (0, 0.13)], "WaterCute", 20, (-3.4, 3.2, 0)) ; [M.box((-3.4 + math.cos(q) * 1.9, 3.2 + math.sin(q) * 1.9, 0.12), (0.5, 0.68, 0.42 + 0.1 * (i % 3)), "Stone" + "ABC"[i % 3], rot(0, 0, math.degrees(q)), 0.11) for i, q in enumerate(np.arange(n) * 2 * math.pi / n)]
     for q in ((-3.9, 3.9), (-2.8, 2.6), (-3.6, 2.4)): M.lathe([(0, 0.15), (0.26, 0.15), (0.24, 0.18), (0, 0.18)], "BushC", 9, (*q, 0)); M.ball((q[0], q[1], 0.23), 0.09, "PetalPink", 6, 4)
     for q in (3.5, 3.9, 4.4): p = np.array([-3.4 + math.cos(q) * -2.3, 3.2 - math.sin(q) * 2.2, 0]); [M.beam(p + [k * .15, 0, 0], p + [k * .22, 0, 1.0 + k * .2], 0.05, 0.05, "BushA", 0.01, False) or M.cyl(p + [k * .22, 0, 1.0 + k * .2], p + [k * .23, 0, 1.3 + k * .2], 0.07, 0.07, "TimberB", 6) for k in (-1, 0, 1)]
-    stones_path(M, (-8.2, -1.0), (-1.2, -0.3), r, 1.2); barrel(M, (0.2, -3.0)); pot(M, (-1.1, -2.6), r, 1.0, "PetalYellow"); pine(M, (5.7, 4.2), r, 1.15); pine(M, (6.6, 2.2), r, 0.85); round_tree(M, (4.8, -5.0), r, 0.95); bush(M, (-5.4, -4.3), 0.8, r, "PetalWhite"); return M
+    stones_path(M, (-7.9, -1.0), (-1.2, -0.3), r, 1.2); barrel(M, (0.2, -3.0)); pot(M, (-1.1, -2.6), r, 1.0, "PetalYellow"); pine(M, (5.7, 4.2), r, 1.15); pine(M, (6.6, 2.2), r, 0.85); round_tree(M, (4.8, -5.0), r, 0.95); bush(M, (-5.4, -4.3), 0.8, r, "PetalWhite"); return M
 
 def nursery():
     r = R(6); B = Mesh("b"); hx, hy, h, up = 2.2, 4.0, 2.2, 1.7; F = body(B, hx, hy, 0.7, "WallWhite", r, 0, 0.5, stones=0)
@@ -154,7 +154,7 @@ def nursery():
         for z in (0.72, 1.45, h): f.box(0, z, 0.02, w + 0.12, 0.11, 0.13, "TrimWhite", 0.025)
         if k in ("left", "right"): f.plate([(-w / 2, h), (w / 2, h), (0, h + up)], -0.03, 0, "PaneCute"); f.box(0, h + up / 2, 0.02, 0.11, up, 0.11, "TrimWhite", 0.02)
     for s in (-1, 1):
-        a, b = np.array([s * (hx + 0.2), 0, h - 0.12]), np.array([0, 0, h + up + 0.04]); V = np.array([a - [0, hy + .1, 0], a + [0, hy + .1, 0], b + [0, hy + .1, 0], b - [0, hy + .1, 0]]); g = np.array([[0, 1, 2, 3]]); B.add(V, g if s < 0 else g[:, ::-1], "PaneCute")
+        a, b = np.array([s * (hx + 0.2), 0, h - 0.12]), np.array([0, 0, h + up + 0.04]); V = np.array([a - [0, hy + .1, 0], a + [0, hy + .1, 0], b + [0, hy + .1, 0], b - [0, hy + .1, 0]]); g = np.array([[0, 1, 2, 3]]); B.add(V, g[:, ::-1] if s < 0 else g, "PaneCute"); B.add(V - [0, 0, 0.02], g if s < 0 else g[:, ::-1], "PaneCute")
         for y in np.linspace(-hy - .08, hy + .08, 10): B.beam(a + [0, y, 0], b + [0, y, 0], 0.10, 0.12, "TrimWhite", 0.02, False)
         for t in (0.03, 0.5): B.box(a + (b - a) * t, (0.12, 2 * hy + 0.3, 0.12), "TrimWhite", rot(0, s * 38, 0), 0.02)
         for y in (-2.0, 1.1): B.box((s * 1.0, y, h + up * 0.62), (1.1, 0.85, 0.08), "PaneCute", rot(0, s * 20, 0), 0.02)       # opened roof windows
@@ -164,8 +164,8 @@ def nursery():
         x, y = (-2.6, -4.6) if i == 0 else ((-3.0, 3.4) if i == 1 else (-5.0, 3.8)); M.box((x, y, 0.62), (1.0, 2.8, 0.1), "TimberLight", None, 0.03); [M.box((x + a * .4, y + b * 1.2, 0.3), (0.1, 0.1, 0.62), "TimberB", None, 0.02) for a in (-1, 1) for b in (-1, 1)]
         for a in (-0.25, 0.25):
             for b in np.linspace(-1.1, 1.1, 5): p = np.array([x + a, y + b, 0.67]); M.lathe([(0, 0), (0.10, 0), (0.15, 0.22), (0, 0.22)], "Pot", 8, p, smooth=False); blob(M, p + [0, 0, 0.36], 0.17, "Bush" + "AC"[int(b * 3) % 2], r, 6, 4)
-    stones_path(M, (-8.2, 0), (-0.9, 0), r, 1.4); sign(M, (-6.0, -2.4), "Kwekerij", r, turn=12, w=1.9); crate(M, (-0.9, -2.0), r, None, 20); pot(M, (-0.6, 1.5), r, 1.1, "Tree"); [M.box((-0.8 + 0.1 * i, -3.0, 0.14 + 0.2 * i), (0.6, 0.9, 0.22), "ClothCream", rot(0, 0, 12 * i), 0.08) for i in range(3)]
-    round_tree(M, (6.0, 5.2), r, 0.85, "PetalRed"); bush(M, (6.4, -4.8), 0.9, r, "PetalPink"); return M
+    stones_path(M, (-7.9, 0), (-0.9, 0), r, 1.4); sign(M, (-6.0, -2.4), "Kwekerij", r, turn=12, w=1.9); crate(M, (-0.9, -2.0), r, None, 20); pot(M, (-0.6, 1.5), r, 1.1, "Tree"); [M.box((-0.8 + 0.1 * i, -3.0, 0.14 + 0.2 * i), (0.6, 0.9, 0.22), "ClothCream", rot(0, 0, 12 * i), 0.08) for i in range(3)]
+    round_tree(M, (5.7, 4.9), r, 0.85, "PetalRed"); bush(M, (6.4, -4.8), 0.9, r, "PetalPink"); return M
 
 def hive(M, at, col, r, turn=0, s=1.15):
     T = Mesh("h"); [T.box((a * .24, b * .24, 0.14), (0.08, 0.08, 0.3), "TimberB", None, 0.02) for a in (-1, 1) for b in (-1, 1)]
@@ -184,13 +184,13 @@ def bees():
             if abs(y + 0.9) < 0.7: continue
             blob(M, np.array([x - 1.0 + r.normal(0, .06), y * 0.9 + 0, 0.2]), 0.33, "BushB", r, 7, 4); blob(M, np.array([x - 1.0, y * 0.9, 0.46]), 0.25, "PetalPurple", r, 7, 4)
     for i in range(9): p = np.array([r.uniform(-4, 3), r.uniform(-5, 1), r.uniform(1.8, 2.8)]); M.ball(p, (0.13, 0.09, 0.09), "HiveYellow", 7, 5); M.ball(p + [-0.02, 0, 0], (0.045, 0.098, 0.098), "Dark", 7, 5); [M.ball(p + [0.02, s * .08, .1], (0.06, 0.09, 0.02), "TrimWhite", 6, 3) for s in (-1, 1)]
-    sign(M, (-5.6, 4.4), "Honing", r, turn=-16); round_tree(M, (0.6, 6.6), r, 1.0, "PetalWhite"); bush(M, (6.4, -1.0), 0.9, r, "PetalYellow"); flowers(M, (-1.5, 4.6, 0), (1.3, 1.0), r, ["PetalRed", "PetalYellow", "PetalWhite"], 16, 0.35); return M
+    sign(M, (-5.6, 4.4), "Honing", r, turn=-16); round_tree(M, (0.6, 6.1), r, 1.0, "PetalWhite"); bush(M, (6.4, -1.0), 0.9, r, "PetalYellow"); flowers(M, (-1.5, 4.6, 0), (1.3, 1.0), r, ["PetalRed", "PetalYellow", "PetalWhite"], 16, 0.35); return M
 
 def sheep_pen():
     r = R(8); B = Mesh("b"); hx, hy = 1.9, 2.8; F = body(B, hx, hy, 2.0, "TimberLight", r, 1.7, 0.4, "TimberB", 0); planks(B, F, 2.0, 1.7, "TimberLight", "TimberPale", r); f = F["front"]
     for u in (-1.3, 1.3): f.plate(arch_pts(1.5, 1.6, 0.6, u), 0, 0.16, "TimberB"); f.plate(arch_pts(1.2, 1.45, 0.5, u), 0, 0.18, "Dark"); f.box(u, 0.16, 0.2, 1.1, 0.25, 0.12, "HayA", 0.05)
     [window(F[k], 0, 1.5, 0.7, 0.7) for k in ("left", "right")]; gable(B, hx, hy, 2.0, 1.7, "Clay", r)
-    M = on_tile("SM_SheepPen", B, (3.4, 1.2), seed=8); corner_fence(M, r, range(6), 2.4)
+    M = on_tile("SM_SheepPen", B, (3.4, 1.2), seed=8); corner_fence(M, r, range(6), 3.4)
     T = Mesh("t"); T.box((0, 0, 0.42), (0.75, 2.2, 0.12), "TimberB", None, 0.03); [T.box((s * 0.36, 0, 0.58), (0.09, 2.2, 0.36), "TimberLight", None, 0.03) for s in (-1, 1)]; [T.box((0, s * 0.8, 0.2), (0.7, 0.13, 0.42), "TimberB", None, 0.03) for s in (-1, 1)]; T.box((0, 0, 0.62), (0.6, 2.0, 0.3), "HayA", None, 0.1); M.merge(T, (-1.6, -4.2, 0), rot(0, 0, 15))
     W = Mesh("w"); W.box((0, 0, 0.3), (0.9, 1.8, 0.55), "StoneB", None, 0.10); W.box((0, 0, 0.565), (0.66, 1.56, 0.04), "WaterCute"); M.merge(W, (-3.6, 4.4, 0), rot(0, 0, -20))
     hay(M, (1.0, -2.6), r, 10); hay(M, (1.9, -3.1), r, 70); hay(M, (1.4, -2.8, 0.52), r, 30); hay_roll(M, (4.6, -4.2), 25); round_tree(M, (-0.2, 6.2), r, 0.95); flowers(M, (-5.0, -1.0, 0), (1.2, 2.0), r, ["PetalWhite", "PetalYellow"], 14, 0.25); return M
@@ -211,24 +211,24 @@ def weather_station():
     S = Mesh("s"); [S.box((a * .4, b * .4, 0.5), (0.09, 0.09, 1.0), "TrimWhite", None, 0.02) for a in (-1, 1) for b in (-1, 1)]; [S.box((0, 0, 1.05 + i * 0.13), (1.0, 1.0, 0.07), "TrimWhite", None, 0.02) for i in range(6)]; S.box((0, 0, 1.4), (0.8, 0.8, 0.7), "DoorBlue"); S.box((0, 0, 1.86), (1.25, 1.25, 0.12), "RoofSlateA", rot(0, -6, 0), 0.04); M.merge(S, (-3.4, 3.2, 0), rot(0, 0, -12))
     g = np.array([-3.8, -2.0, 0]); M.cyl(g, g + [0, 0, 0.9], 0.05, 0.05, "TimberB", 6); M.cyl(g + [0, 0, 0.8], g + [0, 0, 1.3], 0.13, 0.17, "PaneCute", 9); w = np.array([-0.6, 5.2, 0]); M.cyl(w, w + [0, 0, 3.4], 0.07, 0.05, "TimberA", 6)
     for i, m in enumerate(("ClothRed", "ClothCream", "ClothRed", "ClothCream")): M.cyl(w + [0.05 + i * .42, 0.0, 3.25 - i * .07], w + [0.47 + i * .42, 0.0, 3.18 - i * .07], 0.27 - i * .04, 0.23 - i * .04, m, 9)      # windsock
-    stones_path(M, (-8.2, 0.4), (0.4, 1.0), r, 1.2); pine(M, (6.2, -2.8), r, 1.1); pine(M, (5.2, -4.8), r, 0.8); bush(M, (4.8, 4.0), 0.9, r, "PetalWhite"); bush(M, (0.5, -1.2), 0.6, r, "PetalPurple"); return M
+    stones_path(M, (-7.9, 0.4), (0.4, 1.0), r, 1.2); pine(M, (6.2, -2.8), r, 1.1); pine(M, (5.2, -4.8), r, 0.8); bush(M, (4.8, 4.0), 0.9, r, "PetalWhite"); bush(M, (0.5, -1.2), 0.6, r, "PetalPurple"); return M
 
-FAN_AT = (0.05, 0.4, 7.35)                                               # hub of SM_FrostFan on SM_FrostGuard before SCALE, turning around X
+FAN_AT = (0.05, 0.4, 7.35)                                               # hub of SM_WindMachine_Sails on SM_WindMachine before SCALE, turning around X
 
-def frost_guard():
+def wind_machine():
     r = R(10); T = Mesh("t"); prof = [(1.9, -0.1), (1.75, 0.6), (1.35, 5.6), (1.45, 5.75), (1.45, 5.95), (0, 5.95)]; T.lathe(prof, "WallWhite", 14, smooth=False)
     for _ in range(46): a, z = r.uniform(0, 6.28), r.uniform(0.3, 5.4); q = 1.84 - 0.088 * z; T.box((math.cos(a) * q, math.sin(a) * q, z), (0.09, 0.4, 0.22), "Stone" + "ABC"[r.integers(3)], rot(0, 0, math.degrees(a)), 0.03)
     for i in range(15): a = i * 24; T.box((math.cos(math.radians(a)) * 1.88, math.sin(math.radians(a)) * 1.88, 0.2), (0.35, 0.74, 0.6), "Stone" + "ABC"[i % 3], rot(0, 0, a), 0.09)
     f = Face(T, (-1.78, 0, 0), 180); door(f, 0, 1.0, 1.9, "DoorTeal"); window(Face(T, (-1.50, 0, 0), 180), 0, 3.3, 0.7, 0.85, None, r, ["PetalRed"]); window(Face(T, (0, -1.55, 0), -90), 0, 2.4, 0.7, 0.85); G = Mesh("c"); cone(G, 1.9, 0, 2.2, "Plum", r); T.merge(G, (0, 0, 5.85))
-    T.box((-1.35, 0, 7.35), (1.5, 0.3, 0.3), "TimberA", None, 0.06); charm(T, 0, 0.02, 10); M = Mesh("SM_FrostGuard"); place(M, T, (FAN_AT[0] + 2.2, FAN_AT[1]))
+    T.box((-1.35, 0, 7.35), (1.5, 0.3, 0.3), "TimberA", None, 0.06); charm(T, 0, 0.02, 10); M = Mesh("SM_WindMachine"); place(M, T, (FAN_AT[0] + 2.2, FAN_AT[1]))
     for x, y in ((-4.6, -4.2), (-5.2, 3.6), (1.0, 6.6), (1.6, -6.4)):                     # little stoves against the cold
         M.lathe([(0, 0), (0.34, 0), (0.38, 0.5), (0.2, 0.75), (0.13, 1.35), (0.19, 1.4), (0.19, 1.5), (0, 1.5)], "MetalDark", 10, (x, y, 0), smooth=False); M.box((x - 0.36, y, 0.3), (0.08, 0.26, 0.24), "Lamp", None, 0.02)
     for i in range(3): [M.cyl((-1.3 + j * .32 + i * .16, -2.7, 0.17 + i * .27), (-1.3 + j * .32 + i * .16, -1.6, 0.17 + i * .27), 0.15, 0.15, "TimberB", 7) for j in range(4 - i)]
-    stones_path(M, (-8.2, 0.4), (0.0, 0.4), r, 1.2); pine(M, (6.6, 2.6), r, 1.0); round_tree(M, (5.6, -4.0), r, 0.95); bush(M, (0.2, 3.4), 0.8, r, "PetalYellow"); return M
+    stones_path(M, (-7.9, 0.4), (0.0, 0.4), r, 1.2); pine(M, (6.6, 2.6), r, 1.0); round_tree(M, (5.6, -4.0), r, 0.95); bush(M, (0.2, 3.4), 0.8, r, "PetalYellow"); return M
 
-def frost_fan():
+def sails():
     """Sails; origin on the shaft, turns around X."""
-    M = Mesh("SM_FrostFan"); M.lathe([(0, -0.25), (0.32, -0.2), (0.32, 0.15), (0.1, 0.35), (0, 0.36)], "Gold", 10, (0, 0, 0), rot(0, -90, 0), False)
+    M = Mesh("SM_WindMachine_Sails"); M.lathe([(0, -0.25), (0.32, -0.2), (0.32, 0.15), (0.1, 0.35), (0, 0.36)], "Gold", 10, (0, 0, 0), rot(0, -90, 0), False)
     for k in range(4):
         T = Mesh("s"); T.box((0, 0, 1.7), (0.13, 0.16, 3.4), "TimberB", None, 0.03); T.box((-0.02, 0.42, 1.95), (0.05, 0.72, 2.6), "ClothCream", rot(0, 0, 10), 0.015)
         for z in np.linspace(0.75, 3.15, 6): T.box((-0.05, 0.40, z), (0.08, 0.86, 0.08), "TimberLight", rot(0, 0, 10), 0.02)
@@ -267,7 +267,7 @@ def tractor_barn():
             for e in (0.05, 2 * X - 0.05): W = q(np.array([[e, L * t, -0.05] for t in np.linspace(0, 1, 5)])); [B.beam(a, b, 0.13, 0.3, "TrimWhite", 0.025, False) for a, b in zip(W, W[1:])]
     ridge_caps(B, [[x, 0, prof[2][1] + 0.28 - 0.10 * (1 - (x / X) ** 2)] for x in np.linspace(-X, X, 7)], "Slate", r)
     B.lathe([(0.55, 0), (0.5, 0.7), (0.62, 0.72), (0, 1.35)], "TrimWhite", 6, (0.8, 0, prof[2][1] + 0.05), smooth=False); B.ball((0.8, 0, prof[2][1] + 1.45), 0.1, "Gold", 8, 5)
-    M = on_tile("SM_TractorBarn", B, (2.6, 0.4), seed=12, wobble=0.02); stones_path(M, (-8.2, 0.4), (-1.6, 0.4), r, 3.0)
+    M = on_tile("SM_TractorBarn", B, (2.6, 0.4), seed=12, wobble=0.02); stones_path(M, (-7.9, 0.4), (-1.6, 0.4), r, 3.0)
     P = np.array([-1.9, 5.0, 0]); M.box(P + [0, 0, 0.6], (0.75, 0.75, 1.2), "ClothRed", None, 0.12); M.box(P + [0, 0, 1.35], (0.8, 0.8, 0.35), "TrimWhite", None, 0.12); M.tube([P + [0, 0.35, 0.8], P + [-.1, 0.75, 0.4], P + [-.2, 0.65, 1.0], P + [-.2, 0.42, 1.1]], 0.04, "Rubber2", 5)  # fuel pump
     for i in range(3): M.lathe([(0.22, -0.15), (0.45, -0.17), (0.52, -0.08), (0.52, 0.08), (0.45, 0.17), (0.22, 0.15), (0.22, -0.15)], "Rubber2", 14, (-2.1, -4.0, 0.17 + 0.33 * i), rot(0, 0, 9 * i), False)
     hay(M, (0.6, -4.3), r, 5); hay(M, (1.6, -4.4), r, -4); hay(M, (1.1, -4.35, 0.52), r, 8); hay_roll(M, (4.6, -5.3), 15); barrel(M, (-1.7, 4.0), s=0.85, wood="DoorBlue"); round_tree(M, (5.2, 6.2), r, 0.85); bush(M, (-5.0, -4.6), 0.8, r, "PetalYellow"); return M
@@ -280,7 +280,7 @@ def tool_shed(level):
     gable(B, hx, hy, h, up, col, r, 0.42, 0.4, 0.22 if level == 0 else 0.1)
     if level == 0: [B.box((-0.75, y, h + 0.72), (0.9, 0.24, 0.07), "TimberPale", rot(6, -40, 0), 0.02) for y in (-0.7, -0.4)]; [f.box(hy * 0.45, 1.35, 0.2, 1.3, 0.16, 0.06, "TimberPale", 0.02, a) for a in (24, -20)]
     if level == 2: chimney(B, 0.7, 1.7, 3.0, 4.9, r, 0.6); lamp(f, 0.0, 1.75)
-    M = on_tile(f"SM_ToolShed_{'ABC'[level]}", B, (2.6, 0), seed=20 + level, wobble=0.09 if level == 0 else 0.03, taper=0.05 if level == 0 else 0.02); stones_path(M, (-8.2, -hy * 0.42), (0.6, -hy * 0.42), r, 1.2)
+    M = on_tile(f"SM_ToolShed_{'ABC'[level]}", B, (2.6, 0), seed=20 + level, wobble=0.09 if level == 0 else 0.03, taper=0.05 if level == 0 else 0.02); stones_path(M, (-7.9, -hy * 0.42), (0.6, -hy * 0.42), r, 1.2)
     rack = Mesh("k"); g = Face(rack, (0, 0, 0), 180); [g.box(0, z, 0, 2.2, 0.12, 0.1, "TimberA", 0.03) for z in (0.6, 1.25)]; [g.box(u, 0.7, 0, 0.12, 1.4, 0.12, "TimberB", 0.03) for u in (-1, 1)]
     for i, u in enumerate((-0.7, -0.25, 0.2, 0.65)):
         rack.cyl(g.at(u, 0.05, 0.16), g.at(u + 0.05, 1.75, 0.09), 0.035, 0.035, "TimberPale", 6); q = g.at(u + 0.05, 1.8, 0.09)
@@ -295,6 +295,48 @@ def wheelbarrow(M, at, turn=0):
     T = Mesh("w"); T.box((0, 0, 0.52), (1.0, 0.62, 0.08), "DoorGreen", None, 0.03); [T.box((0, s * .34, 0.68), (1.05, 0.07, 0.34), "DoorGreen", rot(s * -12, 0, 0), 0.03) for s in (-1, 1)]; [T.box((s * .52, 0, 0.68), (0.07, 0.66, 0.34), "DoorGreen", rot(0, s * 14, 0), 0.03) for s in (-1, 1)]
     T.lathe([(0, -0.06), (0.26, -0.07), (0.3, 0), (0.26, 0.07), (0, 0.06)], "Rubber2", 12, (0.75, 0, 0.3), rot(90, 0, 0), False); [T.beam((0.75, s * .12, 0.3), (-1.2, s * .30, 0.72), 0.07, 0.07, "TimberLight", 0.02, False) for s in (-1, 1)]; [T.box((-0.4, s * .27, 0.24), (0.07, 0.07, 0.48), "TimberB", None, 0.02) for s in (-1, 1)]; T.ball((0, 0, 0.66), (0.45, 0.28, 0.2), "Earth", 9, 5); M.merge(T, (*at, 0), rot(0, 0, turn))
 
+def market():
+    r = R(32); M = Mesh("SM_Market")
+    for i, (x, y, turn, a, stuff) in enumerate(((1.2, -4.6, 18, "ClothRed", "wine"), (2.6, 0.2, 0, "DoorTeal", "fruit"), (1.2, 5.0, -18, "RoofHoneyA", "flowers"))):
+        T = Mesh("s"); f = Face(T, (-0.95, 0, 0), 180); T.box((-0.5, 0, 0.5), (0.9, 3.4, 1.0), "TimberLight", None, 0.05); [f.box(u, 0.5, 0.03, 0.38, 0.86, 0.08, "TimberPale" if k % 2 else "TimberLight", 0.02) for k, u in enumerate(np.linspace(-1.45, 1.45, 8))]; T.box((-0.5, 0, 1.03), (1.1, 3.6, 0.1), "TimberA", None, 0.03)
+        [T.box((px, s * 1.75, h / 2), (0.14, 0.14, h), "TimberA", None, 0.03) for px, h in ((-1.0, 2.35), (1.0, 3.0)) for s in (-1, 1)]
+        for k in range(8):                                          # striped awning with a scalloped edge
+            y0 = -2.0 + k * 0.5; m = a if k % 2 else "ClothCream"; T.box((-0.15, y0 + 0.25, 2.72), (2.75, 0.5, 0.07), m, rot(0, -18, 0), 0.015); T.lathe([(0, -0.035), (0.25, -0.035), (0.25, 0.035), (0, 0.035)], m, 10, (-1.45, y0 + 0.25, 2.27), rot(0, 90, 0), False); T.box((-1.45, y0 + 0.25, 2.37), (0.07, 0.5, 0.2), m)
+        if stuff == "wine": [T.lathe([(0, 0), (0.09, 0), (0.09, 0.32), (0.035, 0.42), (0.035, 0.56), (0, 0.56)], "DoorGreen" if k % 3 else "WineCute", 8, (-0.75 + 0.3 * (k % 2), -1.4 + k * 0.28, 1.08)) for k in range(11)]; barrel(T, (0.4, 1.2), s=0.9)
+        elif stuff == "fruit": [crate(T, (-0.55, y, 1.06), r, m, 90, 0.95) for y, m in ((-1.2, "GrapeCute"), (-0.4, "PetalRed"), (0.4, "BushC"), (1.2, "HiveYellow"))]
+        else: [flowers(T, (-0.55, y, 1.12), (0.25, 0.3), r, m, 9, 0.35) for y, m in ((-1.2, "PetalPink"), (-0.4, "PetalYellow"), (0.4, "PetalPurple"), (1.2, "PetalWhite"))]
+        charm(T, 0.01, 0.02, i); M.merge(T, (x, y, 0), rot(0, 0, turn))
+    for x in np.arange(-6.6, -1.4, 0.62):                           # little square in front
+        for y in np.arange(-3.6 - x * 0.2, 3.7 + x * 0.2 + 1.2, 0.8): M.box((x + r.normal(0, .02), y - 0.6, 0.0), (0.55, 0.72, 0.12), "Stone" + "ACB"[r.integers(3)], rot(0, 0, r.normal(0, 2)), 0.05)
+    cart = Mesh("c"); [cart.lathe([(0.42, -.05), (0.5, -.05), (0.5, .05), (0.42, .05), (0.42, -.05)], "TimberB", 14, (0, s * .55, 0.5), rot(90, 0, 0), False) for s in (-1, 1)]; [cart.beam((0, s * .55, 0.5), (math.cos(a) * .45, s * .55, 0.5 + math.sin(a) * .45), 0.05, 0.05, "TimberLight", 0, False) for s in (-1, 1) for a in np.arange(6) * math.pi / 3]; cart.box((0, 0, 0.75), (1.7, 0.9, 0.1), "TimberLight", None, 0.02); [cart.box((0, s * .45, 0.92), (1.7, 0.06, 0.3), "DoorGreen", None, 0.02) for s in (-1, 1)]; [cart.beam((-0.8, s * .4, 0.72), (-2.0, s * .35, 0.15), 0.07, 0.07, "TimberLight", 0.02, False) for s in (-1, 1)]; [barrel(cart, (x, 0, 0.8), s=0.62) for x in (-0.35, 0.35)]
+    M.merge(cart, (-3.0, -5.2, 0), rot(0, 0, 35)); sign(M, (-5.8, 4.0), "Markt", r, turn=-18); round_tree(M, (5.9, -3.6), r, 1.0); round_tree(M, (6.0, 3.9), r, 0.9, "PetalRed"); pot(M, (-1.0, -2.2), r, 1.1, "PetalPink"); pot(M, (-1.0, 2.7), r, 1.1, "PetalYellow"); crate(M, (0.0, 7.2), r, "PetalRed", 15); return M
+
+def orchard():
+    r = R(33); M = Mesh("SM_Orchard"); k = 0
+    for x in (-4.4, -0.6, 3.2, 6.4):
+        for y in (-5.6, -1.9, 1.8, 5.5):
+            if abs(y) + abs(x) * 0.62 > 8.0: continue
+            k += 1; round_tree(M, (x + r.normal(0, .15), y + r.normal(0, .15)), r, 0.98 + r.uniform(-.08, .1), ("PetalRed", "PetalYellow", "PetalRed")[k % 3])
+            [M.ball((x + r.uniform(-1.1, 1.1), y + r.uniform(-1.1, 1.1), 0.08), 0.09, "PetalRed", 6, 4) for _ in range(3)]
+    for s in (-0.28, 0.28): M.beam((-6.5, 0.4 + s, 0), (-5.35, 0.4 + s * 0.6, 2.5), 0.09, 0.09, "TimberPale", 0.02, False)
+    [M.beam((-6.5 + 1.15 * t, 0.12 + .11 * t, 2.5 * t), (-6.5 + 1.15 * t, 0.68 - .11 * t, 2.5 * t), 0.06, 0.06, "TimberPale", 0.01, False) for t in np.linspace(0.12, 0.92, 7)]; M.beam((-4.5, 0.4, 0), (-5.35, 0.4, 2.5), 0.09, 0.09, "TimberPale", 0.02, False)
+    crate(M, (-6.2, -1.6), r, "PetalRed", 20); crate(M, (-6.9, -2.2), r, "PetalRed", -15); crate(M, (-6.3, -1.7, 0.42), r, "PetalYellow", 40); wheelbarrow(M, (-2.4, 3.8), 200); flowers(M, (1.3, 0.0, 0), (1.0, 2.6), r, ["PetalWhite", "PetalYellow"], 16, .28); return M
+
+def castle():
+    r = R(34); B = Mesh("b"); F = body(B, 2.4, 3.5, 4.3, "WallWhite", r, 0, 0.6, "TimberPale", 12); f = F["front"]; door(f, 0, 1.5, 2.3, "DoorTeal"); hip(B, 2.4, 3.5, 4.3, 2.5, "Slate", r, 0.45)
+    [window(f, u, z, 0.85, 1.15, None, r, ["PetalPink", "PetalWhite"] if z < 2 else None, True) for u in (-2.1, 2.1) for z in (1.1, 2.75)]; window(f, 0, 2.8, 0.9, 1.1, None, r, None, True); [dormer(B, -1.9, y, 4.5, "Slate", r, "WallWhite", 0.9) for y in (-1.2, 1.2)]; [chimney(B, 0.8, y, 5.4, 7.2, r, 0.6) for y in (-2.0, 2.0)]
+    [window(F["back"], u, z, 0.85, 1.1) for u in (-1.9, 0, 1.9) for z in (1.1, 2.75)]
+    for i, (x, y, h, q) in enumerate(((-2.2, -3.9, 6.0, 1.15), (-2.2, 3.9, 6.0, 1.15), (2.2, -3.7, 5.0, 1.0), (2.2, 3.7, 5.0, 1.0))):          # corner towers
+        T = Mesh("t"); T.lathe([(q * 1.1, -0.1), (q * 1.05, 0.6), (q, 0.65), (q, h - 0.45), (q * 1.12, h - 0.3), (q * 1.12, h)], "WallWhite", 14, smooth=False); [T.box((math.cos(a) * q * 1.08, math.sin(a) * q * 1.08, 0.25), (0.25, 0.52, 0.6), "Stone" + "ABC"[j % 3], rot(0, 0, math.degrees(a)), 0.08) for j, a in enumerate(np.arange(13) * 2 * math.pi / 13)]
+        for _ in range(12): a, z = r.uniform(0, 6.28), r.uniform(0.9, h - 0.7); T.box((math.cos(a) * q, math.sin(a) * q, z), (0.08, 0.34, 0.2), "Stone" + "ABC"[r.integers(3)], rot(0, 0, math.degrees(a)), 0.025)
+        g = Face(T, (-q - 0.0, 0, 0), 180); [window(g, 0, z, 0.55, 0.85, None, r, None, True) for z in (1.5, h - 1.9)]; g = Face(T, (0, math.copysign(q, y), 0), math.copysign(90, y)); window(g, 0, h - 1.9, 0.55, 0.85, None, r, None, True)
+        G = Mesh("c"); cone(G, q * 1.45, 0, 2.7, "Slate", r); T.merge(G, (0, 0, h - 0.05)); T.cyl((0, 0, h + 3.0), (0, 0, h + 4.1), 0.035, 0.035, "MetalDark", 5); T.box((0, 0.36, h + 3.85), (0.03, 0.7, 0.4), "ClothRed" if i % 2 else "DoorTeal", rot(4, 0, 0)); B.merge(T, (x, y, 0))
+    M = on_tile("SM_Castle", B, (2.2, 0), seed=34, taper=0.006, wobble=0.03); stones_path(M, (-7.9, 0), (-0.8, 0), r, 2.0)
+    for s in (-1, 1):                                               # clipped garden
+        for x0, x1, y0, y1 in ((-6.0, -2.2, 1.6, 1.6), (-6.0, -2.2, 4.4, 4.4), (-6.0, -6.0, 1.6, 4.4), (-2.2, -2.2, 1.6, 4.4)): M.box(((x0 + x1) / 2, s * (y0 + y1) / 2, 0.24), (abs(x1 - x0) + .42 * (y1 > y0) - .40 * (x1 > x0), abs(y1 - y0) + .42, 0.55), "BushB", None, 0.10)
+        flowers(M, (-4.1, s * 3.0, 0), (1.5, 1.0), r, ["PetalPink", "PetalPurple", "PetalWhite"], 26, .35); M.cyl((-4.1, s * 3.0, 0), (-4.1, s * 3.0, 0.6), 0.1, 0.1, "TimberB", 6); blob(M, np.array([-4.1, s * 3.0, 0.95]), 0.55, "BushA", r, 10, 7, 1.0); blob(M, np.array([-4.1, s * 3.0, 1.65]), 0.34, "BushA", r, 10, 7, 1.0); [pine(M, (x, s * 6.0), r, 0.95) for x in (0.2, 4.4)]
+    return M
+
 def chapel():
     r = R(30); B = Mesh("b"); F = body(B, 2.9, 1.9, 2.7, "WallWhite", r, 0, 0.45, "TimberPale", 8); g = Mesh("g"); gable(g, 1.9, 2.9, 2.7, 2.3, "Plum", r, 0.45, 0.35); B.merge(g, (0, 0, 0), rot(0, 0, 90)); F["back"].plate([(-1.9, 2.7), (1.9, 2.7), (0, 5.0)], -0.05, 0, "WallWhite"); F["front"].plate([(-1.9, 2.7), (1.9, 2.7), (0, 5.0)], -0.05, 0, "WallWhite")
     for k in ("left", "right"): [window(F[k], u, 1.05, 0.65, 1.3, None, r, None, True) for u in (-1.3, 0.2, 1.7)]
@@ -302,10 +344,10 @@ def chapel():
     for f in G.values(): f.plate(arch_pts(0.8, 1.15, 0.4, 0, 4.0), 0, 0.08, "TimberPale"); f.plate(arch_pts(0.6, 1.0, 0.3, 0, 4.06), 0, 0.10, "Dark")
     G["front"].plate([(0.42 * math.cos(t), 3.2 + 0.42 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 17)[:-1]], 0, 0.1, "Gold"); G["front"].plate([(0.33 * math.cos(t), 3.2 + 0.33 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 17)[:-1]], 0, 0.12, "TrimWhite"); G["front"].box(0.0, 3.3, 0.12, 0.05, 0.22, 0.03, "Dark"); G["front"].box(0.08, 3.2, 0.12, 0.18, 0.05, 0.03, "Dark")
     hip(T, 1.1, 1.1, 5.6, 3.0, "Plum", r, 0.35, 0.05, 0.3); T.box((0, 0, 9.0), (0.09, 0.09, 0.9), "Gold", None, 0.02); T.box((0, 0, 9.12), (0.09, 0.5, 0.09), "Gold", None, 0.02); B.merge(T, (-3.4, 0, 0))
-    M = on_tile("SM_Chapel", B, (2.6, 0), seed=30, taper=0.008); stones_path(M, (-8.2, 0), (-2.4, 0), r, 1.6); bench(M, (-3.0, 3.0), 180); bench(M, (-3.0, -3.0), 180); [pine(M, (x, s * 4.6), r, 1.0 + 0.1 * (x > 2)) for x in (0.4, 3.0, 5.6) for s in (-1, 1)]; [pot(M, (-2.5, s * 1.4), r, 1.0, "PetalWhite") for s in (-1, 1)]; flowers(M, (-5.6, 3.6, 0), (0.8, 1.2), r, ["PetalPurple", "PetalWhite"], 14, .3); flowers(M, (-5.6, -3.6, 0), (0.8, 1.2), r, ["PetalPurple", "PetalWhite"], 14, .3); return M
+    M = on_tile("SM_Chapel", B, (2.6, 0), seed=30, taper=0.008); stones_path(M, (-7.9, 0), (-2.4, 0), r, 1.6); bench(M, (-3.0, 3.0), 180); bench(M, (-3.0, -3.0), 180); [pine(M, (x, s * 4.6), r, 1.0 + 0.1 * (x > 2)) for x in (0.4, 3.0, 5.6) for s in (-1, 1)]; [pot(M, (-2.5, s * 1.4), r, 1.0, "PetalWhite") for s in (-1, 1)]; flowers(M, (-5.6, 3.6, 0), (0.8, 1.2), r, ["PetalPurple", "PetalWhite"], 14, .3); flowers(M, (-5.6, -3.6, 0), (0.8, 1.2), r, ["PetalPurple", "PetalWhite"], 14, .3); return M
 
 def fountain():
-    r = R(31); M = Mesh("SM_Fountain"); M.lathe([(2.45, 0), (2.5, 0.55), (2.35, 0.65), (2.1, 0.65), (2.05, 0.35)], "StoneB", 16, smooth=False); M.lathe([(0, 0.45), (2.08, 0.45)], "WaterCute", 20); M.lathe([(0.55, 0.1), (0.4, 0.4), (0.3, 1.3), (0.45, 1.5), (1.2, 1.75), (1.25, 1.9), (1.05, 1.9)], "StoneC", 14, smooth=False); M.lathe([(0, 1.82), (1.1, 1.82)], "WaterCute", 16); M.lathe([(0.2, 1.8), (0.16, 2.5), (0.55, 2.7), (0.58, 2.8), (0.45, 2.8)], "StoneC", 12, smooth=False)
+    r = R(31); M = Mesh("SM_Fountain"); M.lathe([(2.45, 0), (2.5, 0.55), (2.35, 0.65), (2.1, 0.65), (2.05, 0.35)], "StoneB", 16, smooth=False); M.lathe([(2.08, 0.45), (0, 0.45)], "WaterCute", 20); M.lathe([(0.55, 0.1), (0.4, 0.4), (0.3, 1.3), (0.45, 1.5), (1.2, 1.75), (1.25, 1.9), (1.08, 1.9), (1.06, 1.78)], "StoneC", 14, smooth=False); M.lathe([(1.1, 1.82), (0, 1.82)], "WaterCute", 16); M.lathe([(0.2, 1.8), (0.16, 2.5), (0.55, 2.7), (0.58, 2.8), (0.45, 2.8), (0, 2.76)], "StoneC", 12, smooth=False)
     for i, n in enumerate((1, 5, 6, 5, 3)): [M.ball((math.cos(a) * q, math.sin(a) * q, 2.85 + i * 0.19), 0.16, "GrapeCute", 8, 6) for q in [(0.0, .2, .28, .24, .13)[i]] for a in np.arange(n) * 2 * math.pi / n + i]
     M.box((0, 0.12, 3.85), (0.05, 0.36, 0.26), "BushA", rot(25, 0, 0), 0.02)
     for a in np.arange(6) * math.pi / 3: d = np.array([math.cos(a), math.sin(a), 0]); M.tube([d * q + [0, 0, z] for q, z in ((1.15, 1.9), (1.45, 1.92), (1.65, 1.5), (1.72, 0.45))], 0.05, "WaterCute", 5)
@@ -319,8 +361,8 @@ def fountain():
     return M
 
 BUILDINGS = {"SM_TankHall": tank_hall, "SM_BarrelCellar": barrel_cellar, "SM_WorkerHouse": worker_house, "SM_TastingRoom": tasting_room, "SM_WaterTower": water_tower, "SM_Nursery": nursery, "SM_Bees": bees,
-             "SM_SheepPen": sheep_pen, "SM_WeatherStation": weather_station, "SM_FrostGuard": frost_guard, "SM_FrostFan": frost_fan, "SM_Solar": solar, "SM_TractorBarn": tractor_barn,
-             "SM_Chapel": chapel, "SM_Fountain": fountain,
+             "SM_SheepPen": sheep_pen, "SM_WeatherStation": weather_station, "SM_WindMachine": wind_machine, "SM_WindMachine_Sails": sails, "SM_Solar": solar, "SM_TractorBarn": tractor_barn,
+             "SM_Chapel": chapel, "SM_Market": market, "SM_Orchard": orchard, "SM_Castle": castle, "SM_Fountain": fountain,
              "SM_ToolShed_A": lambda: tool_shed(0), "SM_ToolShed_B": lambda: tool_shed(1), "SM_ToolShed_C": lambda: tool_shed(2)}
 
 if __name__ == "__main__":
@@ -329,7 +371,7 @@ if __name__ == "__main__":
         m = Mesh(n).merge(BUILDINGS[n](), scale=SCALE); print(n, m.triangles(), "triangles", flush=True)
         if "--shots" in sys.argv:
             from preview import shoot
-            if n == "SM_FrostFan": continue
-            if n == "SM_FrostGuard": m.merge(frost_fan(), np.array(FAN_AT) * SCALE, rot(20, 0, 0), SCALE)
+            if n == "SM_WindMachine_Sails": continue
+            if n == "SM_WindMachine": m.merge(sails(), np.array(FAN_AT) * SCALE, rot(20, 0, 0), SCALE)
             shoot([(m, (0, 0)), (ground(), (0, 0))], f"/tmp/shots/{n}.png", (0, 0, 1.6), 38, 32, 36, (760, 640), 12, None, 250)
         else: m.export("Estate")
