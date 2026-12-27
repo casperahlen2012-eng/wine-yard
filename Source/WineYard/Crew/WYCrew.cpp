@@ -18,27 +18,15 @@
 #define WY_MACHINES 0
 #endif
 
-
 namespace
 {
 constexpr int32 MaxDrops = 700;
 constexpr double WaterRange = 14000.0;         // centimetres from the camera; further away drops are not visible
 
-/** Measures of the tractors, in metres. The origin is on the ground between the rear wheels. */
-struct FTractorShape { FName Name; float WheelBase, HalfRear; FVector Seat; };
-const FTractorShape& Shape(int32 Level)
-{
-	static const FTractorShape Shapes[] = {
-		{ "TractorOld", 1.80f, 0.50f, FVector(-0.06, 0, 1.11) },
-		{ "TractorModern", 2.00f, 0.545f, FVector(0.24, 0, 1.29) },
-		{ "TractorRobot", 2.04f, 0.66f, FVector::ZeroVector } };
-	return Shapes[FMath::Clamp(Level, 1, 3) - 1];
-}
-
 const TCHAR* ToolMesh(wy::HandTool Tool)
 {
 	static const TCHAR* Names[] = { TEXT(""), TEXT("SM_Tool_Secateurs"), TEXT("SM_Tool_Hoe"), TEXT("SM_Tool_Scythe"), TEXT("SM_Tool_Spade"),
-		TEXT("SM_Tool_WateringCan"), TEXT("SM_Tool_Sprayer"), TEXT("SM_Tool_SeedBag"), TEXT("SM_Tool_Crate") };
+		TEXT("SM_Tool_WateringCan"), TEXT("SM_Tool_Sprayer"), TEXT("SM_Tool_SeedBag"), TEXT("SM_Tool_CrateFull") };
 	static_assert(UE_ARRAY_COUNT(Names) == int32(wy::HandTool::Count), "Every tool needs a model name");
 	return Names[int32(Tool)];
 }
@@ -46,29 +34,24 @@ FName ToolBone(wy::HandTool Tool)
 {
 	return Tool == wy::HandTool::Sprayer ? FName("tool_back") : Tool == wy::HandTool::SeedBag ? FName("tool_l") : Tool == wy::HandTool::Crate ? FName("tool_both") : FName("tool_r");
 }
-FName ImplementName(wy::Implement Implement, int32 Level)
+FName ImplementName(wy::Implement Implement)
 {
-	switch (Implement)
-	{
-	case wy::Implement::Mulcher: return "Mulcher";
-	case wy::Implement::Plough: return Level == 1 ? "PloughOld" : "Cultivator";
-	case wy::Implement::Spreader: return "Spreader";
-	case wy::Implement::Sprayer: return "MistSprayer";
-	default: return NAME_None;
-	}
+	static const TCHAR* Names[] = { TEXT("None"), TEXT("Mulcher"), TEXT("Plough"), TEXT("Spreader"), TEXT("Sprayer") };
+	static_assert(UE_ARRAY_COUNT(Names) == int32(wy::Implement::Count), "Every implement needs a machine name");
+	return FName(Names[int32(Implement)]);
 }
 
 FString BodyName(const wy::Figure& F)
 {
 	switch (F.kind)
 	{
-	case wy::Kind::Worker: return FString::Printf(TEXT("SK_Worker_%d"), F.look);
-	case wy::Kind::Visitor: return FString::Printf(TEXT("SK_Visitor_%d"), F.look);
-	case wy::Kind::Sheep: return TEXT("SK_Sheep");
-	case wy::Kind::Lamb: return TEXT("SK_Lamb");
-	case wy::Kind::Hen: return TEXT("SK_Hen");
-	case wy::Kind::Rooster: return TEXT("SK_Rooster");
-	case wy::Kind::Dog: return TEXT("SK_Dog");
+	case wy::Creature::Worker: return FString::Printf(TEXT("SK_Worker_%d"), F.look);
+	case wy::Creature::Visitor: return FString::Printf(TEXT("SK_Visitor_%d"), F.look);
+	case wy::Creature::Sheep: return TEXT("SK_Sheep");
+	case wy::Creature::Lamb: return TEXT("SK_Lamb");
+	case wy::Creature::Hen: return TEXT("SK_Hen");
+	case wy::Creature::Rooster: return TEXT("SK_Rooster");
+	case wy::Creature::Dog: return TEXT("SK_Dog");
 	default: return TEXT("SK_Cat");
 	}
 }
@@ -76,16 +59,16 @@ FString BodyName(const wy::Figure& F)
 FString ClipName(const wy::Figure& F)
 {
 	const FString Name(wy::info(F.clip).name);
-	if (F.kind == wy::Kind::Worker || F.kind == wy::Kind::Visitor) return TEXT("A_") + Name;
+	if (F.kind == wy::Creature::Worker || F.kind == wy::Creature::Visitor) return TEXT("A_") + Name;
 	return TEXT("A_") + BodyName(F).RightChop(3) + TEXT("_") + Name;
 }
-FVector StandInSize(wy::Kind Kind)
+FVector StandInSize(wy::Creature Kind)
 {
 	switch (Kind)
 	{
-	case wy::Kind::Worker: case wy::Kind::Visitor: return FVector(0.4, 0.4, 1.75);
-	case wy::Kind::Sheep: return FVector(1.0, 0.45, 0.8);
-	case wy::Kind::Lamb: case wy::Kind::Dog: return FVector(0.7, 0.3, 0.55);
+	case wy::Creature::Worker: case wy::Creature::Visitor: return FVector(0.4, 0.4, 1.75);
+	case wy::Creature::Sheep: return FVector(1.0, 0.45, 0.8);
+	case wy::Creature::Lamb: case wy::Creature::Dog: return FVector(0.7, 0.3, 0.55);
 	default: return FVector(0.35, 0.2, 0.3);
 	}
 }
@@ -112,7 +95,7 @@ void AWYCrew::BeginPlay()
 	if (!Game) { SetActorTickEnabled(false); return; }
 	Game->OnLoaded.AddUObject(this, &AWYCrew::Restart);
 
-	Crates = AddMany(UWYGame::Mesh(ToolMesh(wy::HandTool::Crate)));
+	Crates = AddMany(UWYGame::Mesh(TEXT("SM_Tool_CrateFull")));
 	Water = AddMany(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
 	if (Water)
 	{
@@ -126,7 +109,13 @@ void AWYCrew::BeginPlay()
 	Wreck = AddMachine("TractorOldWreck");
 }
 
-void AWYCrew::Restart() { Stage.reset(); }
+void AWYCrew::Restart()
+{
+	Stage.reset();
+#if WY_MACHINES
+	for (FTractor& T : Tractors) if (T.Body.IsValid()) T.Body->ResetMovement();
+#endif
+}
 
 void AWYCrew::Tick(float DeltaTime)
 {
@@ -136,7 +125,7 @@ void AWYCrew::Tick(float DeltaTime)
 	// The same limit as in UWYGame::Tick, so that figures and rules cover the same time.
 	const float Step = FMath::Min(DeltaTime, 0.1f);
 	const wy::Crew& Crew = Game->GetSim().crew;
-	ReadScene();
+	Scene = wy::sceneOf(Game->GetSim());
 	Stage.update(Crew, Scene, Step, Game->Speed);
 	ShowTractors();
 	ShowPeople();
@@ -149,12 +138,6 @@ void AWYCrew::Tick(float DeltaTime)
 		Wreck->SetWorldLocationAndRotation(UWYGame::ToWorld(S.x, S.y), FRotator(0, FMath::RadiansToDegrees(Crew.home.facing()) + 25.f, 0));
 		Wreck->SetVisibility(Crew.vehicles.empty(), true);
 	}
-}
-
-void AWYCrew::ReadScene()
-{
-	// Day, season, fields, tasting room, sheep and sprinklers are copied here when the hexagon rules are in.
-	Scene = wy::CrewScene();
 }
 
 // ---------------------------------------------------------------- pieces
@@ -220,7 +203,7 @@ void AWYCrew::ShowPeople()
 			Known = &People.Add(F.key);
 			FString Name = BodyName(F);
 			USkeletalMesh* Mesh = LoadCharacter<USkeletalMesh>(Name);
-			if (!Mesh && F.kind == wy::Kind::Worker) Mesh = LoadCharacter<USkeletalMesh>(TEXT("SK_Worker_0"));
+			if (!Mesh && F.kind == wy::Creature::Worker) Mesh = LoadCharacter<USkeletalMesh>(TEXT("SK_Worker_0"));
 			if (Mesh)
 			{
 				USkeletalMeshComponent* Body = NewObject<USkeletalMeshComponent>(this);
@@ -252,8 +235,9 @@ void AWYCrew::ShowPeople()
 		FTransform At(FRotator(0, FMath::RadiansToDegrees(F.heading), 0), UWYGame::ToWorld(F.x, F.y), FVector(F.scale));
 		if (F.vehicle >= 0 && F.vehicle < int32(Stage.machines.size()))
 		{
-			const wy::Machinery& M = Stage.machines[F.vehicle];
-			At = FTransform(FQuat::Identity, Shape(M.level).Seat * 100.0) * MachineAt(M);
+#if WY_MACHINES
+			if (Tractors.IsValidIndex(F.vehicle) && Tractors[F.vehicle].Body.IsValid()) At = Tractors[F.vehicle].Body->GetMachineSocket("Driver");
+#endif
 		}
 		if (UStaticMeshComponent* StandIn = Person.StandIn.Get())
 			StandIn->SetWorldLocationAndRotation(At.GetLocation() + FVector(0, 0, StandInSize(F.kind).Z * 50.0), At.GetRotation());
@@ -301,27 +285,12 @@ void AWYCrew::ShowPeople()
 
 // ---------------------------------------------------------------- tractors
 
-/** Stands on the slope with all four wheels. */
-FTransform AWYCrew::MachineAt(const wy::Machinery& M) const
-{
-	const FTractorShape& S = Shape(M.level);
-	const float C = FMath::Cos(M.heading), N = FMath::Sin(M.heading);
-	const FVector Rear = UWYGame::ToWorld(M.x, M.y), Front = UWYGame::ToWorld(M.x + C * S.WheelBase, M.y + N * S.WheelBase);
-	const FVector Left = UWYGame::ToWorld(M.x + N * S.HalfRear, M.y - C * S.HalfRear), Right = UWYGame::ToWorld(M.x - N * S.HalfRear, M.y + C * S.HalfRear);
-	return FTransform(FRotationMatrix::MakeFromXY(Front - Rear, Right - Left).ToQuat(), Rear);
-}
-
 void AWYCrew::ShowTractors()
 {
 #if WY_MACHINES
-	// Children that a machine made for itself go with it.
 	auto Remove = [](TWeakObjectPtr<UWYMachineComponent>& Machine)
 	{
-		if (!Machine.IsValid()) return;
-		TArray<USceneComponent*> Parts;
-		Machine->GetChildrenComponents(true, Parts);
-		for (USceneComponent* Part : Parts) if (Part) Part->DestroyComponent();
-		Machine->DestroyComponent();
+		if (Machine.IsValid()) Machine->DestroyComponent();
 		Machine = nullptr;
 	};
 	while (Tractors.Num() > int32(Stage.machines.size()))   // after loading an older game
@@ -337,34 +306,31 @@ void AWYCrew::ShowTractors()
 		FTractor& T = Tractors[i];
 		if (T.Level != M.level)
 		{
+			if (T.Body.IsValid()) T.Body->Couple(nullptr);
 			Remove(T.Implement);
 			Remove(T.Body);
 			T.Level = M.level;
 			T.Hitched = wy::Implement::None;
-			T.Body = AddMachine(Shape(M.level).Name);
+			T.Body = AddMachine(UWYMachineComponent::TractorForLevel(M.level));
 		}
 		if (!T.Body.IsValid()) continue;
-		T.Body->SetWorldTransform(MachineAt(M));
-		T.Body->Drive(M.speed, FMath::RadiansToDegrees(M.steer));
+		T.Body->SetWorldLocationAndRotation(UWYGame::ToWorld(M.x, M.y), FRotator(0, FMath::RadiansToDegrees(M.heading), 0));
 		if (T.Hitched != M.implement)
 		{
+			T.Body->Couple(nullptr);
 			Remove(T.Implement);
 			T.Hitched = M.implement;
-			T.Implement = AddMachine(ImplementName(M.implement, M.level));
-			if (T.Implement.IsValid()) T.Body->Attach(T.Implement.Get());
+			T.Implement = AddMachine(ImplementName(M.implement));
+			if (T.Implement.IsValid()) T.Body->Couple(T.Implement.Get());
 		}
-		if (T.Implement.IsValid())
-		{
-			T.Implement->SetWorking(M.working);
-			T.Implement->SetLift(M.working ? 0.f : 1.f);     // up on the road, down in the field
-		}
+		T.Body->SetWorking(M.working);     // also puts the implement down
 	}
 #endif
 }
 
 // ---------------------------------------------------------------- crates, sprinklers and water
 
-static void Place(UInstancedStaticMeshComponent* Many, const TArray<FTransform>& Where)
+static void SetInstances(UInstancedStaticMeshComponent* Many, const TArray<FTransform>& Where)
 {
 	if (!Many) return;
 	if (Many->GetInstanceCount() == Where.Num())
@@ -383,7 +349,7 @@ void AWYCrew::ShowProps()
 	// The crate is held at its middle, so it stands half its height above the ground.
 	if (Crates && Crates->GetStaticMesh())
 		for (FTransform& T : Where) T.AddToTranslation(FVector(0, 0, -Crates->GetStaticMesh()->GetBoundingBox().Min.Z));
-	Place(Crates, Where);
+	SetInstances(Crates, Where);
 
 #if WY_MACHINES
 	const std::vector<wy::Spot>& Wet = Scene.sprinkled;
