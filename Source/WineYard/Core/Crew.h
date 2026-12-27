@@ -122,7 +122,7 @@ public:
 	float fairWage(const Hired& w) const;
 	float trainingCost(const Hired& w, Act a) const;
 	float speedOf(const Hired& w, Act a) const;    // 1 is somebody ordinary
-	float wages() const;                           // a day
+	float wages() const;                           // a month
 	template <class Random> void rollCandidates(int count, float reputation, Random random);
 	std::vector<Hired> people;                     // [0] is the player
 	std::vector<Hired> candidates;

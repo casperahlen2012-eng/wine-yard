@@ -43,10 +43,10 @@ void UWYGame::Tick(float DeltaTime)
 		Sim->notes.clear();
 		for (const wy::Note& Note : Notes) OnNote.Broadcast(Note);
 	}
-	if (SeenRevision != Sim->plotRevision)
+	if (SeenRevision != Sim->revision)
 	{
-		SeenRevision = Sim->plotRevision;
-		OnPlotsChanged.Broadcast();
+		SeenRevision = Sim->revision;
+		OnTilesChanged.Broadcast();
 	}
 	if (SeenDay != Sim->day)
 	{
@@ -75,23 +75,33 @@ void UWYGame::SetTool(const FWYTool& NewTool)
 	OnToolChanged.Broadcast();
 }
 
-bool UWYGame::UseTool(int32 Plot)
+bool UWYGame::UseTool(int32 Tile)
 {
+	bool bDone = false;
 	switch (Tool.Kind)
 	{
-	case FWYTool::EKind::Task: return Try(Sim->order(Tool.Task, Plot, Tool.Variety, Tool.bCutting));
-	case FWYTool::EKind::Drip: return Try(Sim->buyDrip(Plot));
-	case FWYTool::EKind::BuyLand:
-		return Plot >= 0 && Try(Sim->buyTile(Plot % wy::GridPlots / wy::PlotsPerTile, Plot / wy::GridPlots / wy::PlotsPerTile));
-	default: return false;
+	case FWYTool::EKind::Task: return Try(Sim->order(Tool.Task, Tile, Tool.Variety, Tool.bCutting));
+	case FWYTool::EKind::Place: return Try(Sim->place(Tool.Tile, Tile, Tool.Turn));
+	case FWYTool::EKind::Move: bDone = Try(Sim->move(Tool.From, Tile, Tool.Turn)); break;
+	default: break;
 	}
+	if (bDone) SetTool(FWYTool());
+	return bDone;
+}
+
+void UWYGame::SetInside(bool bNewInside)
+{
+	if (bInside == bNewInside) return;
+	bInside = bNewInside;
+	OnInsideChanged.Broadcast();
 }
 
 void UWYGame::NewGame()
 {
 	*Sim = wy::Sim(FPlatformTime::Cycles() | 1u);
 	Selection = FWYSelection();
-	SeenRevision = Sim->plotRevision - 1;
+	SetInside(false);
+	SeenRevision = Sim->revision - 1;
 	SeenDay = -1;
 	for (const TPair<FString, FSaved>& Part : Saved) Part.Value.Read(std::string());
 	OnLoaded.Broadcast();
@@ -143,13 +153,14 @@ bool UWYGame::LoadGame(const FString& Slot)
 		Part.Value.Read(Body ? *Body : std::string());
 	}
 	Selection = FWYSelection();
+	SetInside(false);
 	OnLoaded.Broadcast();
 	return true;
 }
 
 FVector UWYGame::ToWorld(float X, float Y, float Height)
 {
-	return FVector(X * 100.0, Y * 100.0, (wy::terrainHeight(X, Y) + Height) * 100.0);
+	return FVector(X * 100.0, Y * 100.0, Height * 100.0);
 }
 
 template <class T> static T* LoadNamed(const TCHAR* Folder, const FString& Name)

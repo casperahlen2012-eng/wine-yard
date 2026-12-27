@@ -18,8 +18,6 @@
 #define WY_MACHINES 0
 #endif
 
-// Set to 1 once wy::Sim has its `Crew crew` member; until then this actor stays empty.
-#define WY_CREW_IN_SIM 0
 
 namespace
 {
@@ -125,7 +123,6 @@ void AWYCrew::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	const UWYGame* Game = UWYGame::Get(this);
 	if (!Game) return;
-#if WY_CREW_IN_SIM
 	// The same limit as in UWYGame::Tick, so that figures and rules cover the same time.
 	const float Step = FMath::Min(DeltaTime, 0.1f);
 	const wy::Crew& Crew = Game->GetSim().crew;
@@ -142,7 +139,6 @@ void AWYCrew::Tick(float DeltaTime)
 		Wreck->SetWorldLocationAndRotation(UWYGame::ToWorld(S.x, S.y), FRotator(0, FMath::RadiansToDegrees(Crew.home.facing()) + 25.f, 0));
 		Wreck->SetVisibility(Crew.vehicles.empty(), true);
 	}
-#endif
 }
 
 void AWYCrew::ReadScene()
