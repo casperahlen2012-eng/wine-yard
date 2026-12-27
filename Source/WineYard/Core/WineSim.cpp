@@ -963,6 +963,9 @@ WorkPose workPose(Task t, bool tractor, bool vines, int lane, int side, float se
 	return out;
 }
 
+// The self-driving tractor is a high one that drives over a row instead of between two.
+static float straddle(const Worker& w, const Plot& p) { return w.id < 0 && p.planted() ? PlotInner / (float)RowsPerPlot : 0.f; }
+
 static float workPace(Task t, bool tractor, float seconds)
 {
 	if (tractor) return std::fmin(4.f, std::fmax(2.2f, 40.f / seconds));
@@ -987,7 +990,7 @@ void Sim::enterPlot(Worker& w, const Job& job)
 	w.lane = (job.id * 5 + job.plot) % (RowsPerPlot - 1);
 	w.side = w.x < cx ? -1 : 1;
 	const WorkPose first = workPose(job.task, w.riding, false, w.lane, w.side, 0, 1);
-	route(w, cx + first.x, cy + first.y);
+	route(w, cx + first.x, cy + first.y - straddle(w, plots[job.plot]));
 }
 
 void Sim::start(Worker& w, Job& job, int index)
@@ -1119,7 +1122,7 @@ void Sim::step(Worker& w, int index, float dt)
 		float cx, cy;
 		plotCentre(job->plot, cx, cy);
 		const WorkPose p = workPose(job->task, tractor, plots[job->plot].planted(), w.lane, w.side, w.workTime, workPace(job->task, tractor, needs));
-		w.x = cx + p.x; w.y = cy + p.y; w.heading = p.heading; w.stooping = p.still;
+		w.x = cx + p.x; w.y = cy + p.y - straddle(w, plots[job->plot]); w.heading = p.heading; w.stooping = p.still;
 		if (tractor) { Vehicle& v = vehicles[w.vehicle]; v.x = w.x; v.y = w.y; v.heading = w.heading; }
 	}
 	else { w.heading = 0; w.stooping = true; }         // facing the barn

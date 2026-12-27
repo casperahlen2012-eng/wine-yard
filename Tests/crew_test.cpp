@@ -65,6 +65,7 @@ static void paths()
 		for (int n = 0; n < 24000 && !s.jobs.empty(); n++)
 		{
 			std::vector<Worker> before = s.workers;
+			const Worker robot = s.robot;
 			s.advance(Step);
 			stage.update(s, Step, 1);
 			std::set<int> used;
@@ -78,6 +79,7 @@ static void paths()
 				EXPECT(std::hypot(a.x - before[w].x, a.y - before[w].y) < 0.7f);
 				if (a.vehicle >= 0) EXPECT(used.insert(a.vehicle).second && s.vehicles[a.vehicle].taken);
 			}
+			if (kind == 3) EXPECT(std::hypot(s.robot.x - robot.x, s.robot.y - robot.y) < 0.7f && !(inBuilding(s, s.robot.x, s.robot.y) && !inBuilding(s, robot.x, robot.y)));
 			for (const Figure& f : stage.figures)
 			{
 				EXPECT(std::isfinite(f.x) && std::isfinite(f.y) && std::isfinite(f.heading) && f.rate > 0 && f.rate < 2);
