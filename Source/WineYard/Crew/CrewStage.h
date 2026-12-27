@@ -2,7 +2,7 @@
 // Plain C++ like the rules, so Tests/run_crew.sh can check it. AWYCrew shows the result in Unreal.
 // Crew owns where workers and tractors are. Visitors and animals live only here.
 #pragma once
-#include "Core/Crew.h"
+#include "Core/WineSim.h"
 #include <map>
 
 namespace wy
@@ -16,12 +16,12 @@ struct ClipInfo { const char* name; float speed; };     // speed: metres per sec
 const ClipInfo& info(Clip c);
 
 enum class HandTool : uint8_t { None, Secateurs, Hoe, Scythe, Spade, WateringCan, Sprayer, SeedBag, Crate, Count };
-enum class Kind : uint8_t { Worker, Visitor, Sheep, Lamb, Hen, Rooster, Dog, Cat, Count };
+enum class Creature : uint8_t { Worker, Visitor, Sheep, Lamb, Hen, Rooster, Dog, Cat, Count };
 enum class Implement : uint8_t { None, Mulcher, Plough, Spreader, Sprayer, Count };
 
 struct Figure
 {
-	Kind kind = Kind::Worker;
+	Creature kind = Creature::Worker;
 	int key = 0;                                   // stays the same for as long as this figure exists
 	int look = 0;
 	int worker = -1;                               // index in Crew::people
@@ -34,7 +34,7 @@ struct Figure
 struct Machinery
 {
 	float x = 0, y = 0, heading = 0;
-	float speed = 0, steer = 0, rolled = 0;        // m/s, radians, metres driven (turns the wheels)
+	float speed = 0;                               // metres per second, for the sound of the engine
 	int level = 1;                                 // 1 grandmother's tractor, 2 modern, 3 self-driving
 	Implement implement = Implement::None;
 	bool working = false, running = false;         // implement lowered; engine on
@@ -46,11 +46,9 @@ struct Jet                                         // water or mist in the air
 	float x = 0, y = 0, heading = 0;
 };
 
-/// What the figures need to know of the rest of the game. The actor fills it in every frame.
+/// What the figures need to know of the rest of the game.
 struct CrewScene
 {
-	int day = 0;
-	float dayPart = 0.5f;                          // 0..1
 	bool winter = false;
 	float reputation = 0;
 	int tractorLevel = 1;                          // 1 grandmother's tractor, 2 modern
@@ -59,6 +57,7 @@ struct CrewScene
 	std::vector<Field> fields;                     // owned fields with vines
 	std::vector<Spot> sprinkled;                   // middle of the fields that are being sprinkled now
 };
+CrewScene sceneOf(const Sim& sim);
 
 class CrewStage
 {
@@ -86,7 +85,7 @@ private:
 	struct Pile { Crate c; float left; int job; };
 	std::vector<Pile> piles;
 	float clock = 0;
-	int seenDay = -1, guestsToday = 0, nextKey = 1000;
+	int outing = -1, guests = 0, nextKey = 1000;
 	uint32_t rng = 77;
 
 	float random();

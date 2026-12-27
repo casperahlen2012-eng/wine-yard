@@ -28,7 +28,7 @@ varieties and upgrades. The winemaking follows the real year: grapes are ripe in
 
 | Tile (`wy::Kind`) | Level | Model | Effect |
 |---|---|---|---|
-| House | start | SM_House_0 .. 3 | the winery is inside |
+| House | start | SM_House_0 .. 3 (toy.py has the shared shapes) | the winery is inside |
 | Field | 1 | drawn by Vineyard | vines |
 | Market | 2 | SM_Market | sells a few bottles each week |
 | Bees | 3 | SM_Bees | 12% more grapes next door |
