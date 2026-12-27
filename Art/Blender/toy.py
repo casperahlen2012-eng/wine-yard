@@ -102,10 +102,10 @@ def shingle(w, l, t):
     a = np.linspace(-math.pi / 2, math.pi / 2, 6); r = w / 2
     P = np.array([(0, r), (0, -r)] + [(l - r * 0.75 + r * 0.75 * math.cos(q), r * math.sin(q)) for q in a])
     M = prism(Mesh("s"), P, 0, t, "RoofTile", 0.02)
-    V = np.concatenate([p[0] for p in M.parts]); out, k = [], 0
+    V = np.concatenate([p[0] for p in M.parts[:2]]); out, k = [], 0
     for v, F, *_ in M.parts[:2]:                                # the bottom is never seen
-        out += [f + k for f in (np.concatenate([F, F[:, 2:3]], 1) if F.shape[1] == 3 else F)]; k += len(v)
-    return V[:k], np.array(out)
+        out += [f + k for f in (np.concatenate([F[:, :3], F[:, [0, 2, 3]]]) if F.shape[1] == 4 else F)]; k += len(v)
+    return V, np.array(out)
 
 def slope(M, top, down, across, length, width, seed=0, row=0.42, w=0.46, wild=1.0, mats=("RoofTile", "RoofTileB", "RoofTileC"), inside=None, holes=()):
     """Shingles on a sloping plane. top is the middle of its upper edge; holes are (from the middle, from the top, radius)."""

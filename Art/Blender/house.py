@@ -53,7 +53,7 @@ def house(stage):
             if not (-0.9 < p[1] < 0.9 and p[0] < 0): tuft(M, p, r.uniform(0.35, 0.7), ("GrassBlade", "GrassGold")[k % 3 == 0], k)
         S, F = shingle(0.45, 0.6, 0.075)
         for k in range(7): M.scatter(S, F, S[F][..., :2], "RoofTileC", [(-HX - r.uniform(0.7, 1.7), r.uniform(1.2, 3.3), 0.03)], [rot(r.uniform(-12, 12), r.uniform(-10, 10), r.uniform(0, 360))])
-        M.box((-1.45, -2.05, 4.62), (1.35, 1.5, 0.06), "Planks", rot(0, -50, 4), 0.02)
+        for k in range(4): M.box((-1.42 + 0.02 * k, -2.55 + k * 0.33, 4.5), (1.5 - 0.15 * (k % 2), 0.29, 0.08), ("Planks", "WoodGrey")[k % 2], rot(0, -50, 0) @ rot(0, 0, r.uniform(-5, 5)), 0.02, True)
         barrel(M, (-3.6, 3.0, 0), 0.42, 0.95, 1, "WoodGrey")
         for k in range(3): M.box((-3.15, 4.15 + k * 0.05, 0.09 + 0.13 * k), (0.25, 1.7 - 0.3 * k, 0.11), "Planks", rot(0, 0, 4 - 7 * k), 0.02)
     else:
