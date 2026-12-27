@@ -15,16 +15,15 @@ enum class Weather : uint8_t { Sunny, Cloudy, Rain, Storm, Frost, Heat, Snow };
 /** What the rules say. */
 struct Input
 {
-	double time = 0;               // days since the start of the game, with the part of the day as fraction
+	double time = 0;               // number of the spell of weather, with the part that has passed as fraction
 	float month = 0;               // 0 is 1 January, 8.5 is halfway September, up to 12
-	Weather today = Weather::Sunny, tomorrow = Weather::Sunny;
+	Weather now = Weather::Sunny, next = Weather::Sunny;
 	float temperature = 14;
 	float moisture = 0.5f;         // average of the player's fields
 	float autumn = 0, leaf = 1;    // state of the vines
-	float daySeconds = 40;         // real seconds that a day takes at speed 1
 };
 
-/** The state of the air. Every weather type has one of these, and days blend into each other. */
+/** The state of the air. Every weather type has one of these, and spells blend into each other. */
 struct Air
 {
 	float cover = 0.25f;           // part of the sky with clouds
@@ -85,18 +84,17 @@ public:
 private:
 	Look now;
 	float wet = 0, snow = 0, rime = 0, dry = 0.2f, sinceRain = 1;
-	int previous = -1, today = 0;
-	long long seenDay = -1;
+	int previous = -1, current = 0;
+	long long seenSpell = -1;
 	double seenTime = -1;
-	bool locked = true, settled = false;
-	float shown = 0.3f;            // part of the day that is shown
+	bool settled = false;
+	float shown = 0.36f;           // part of the day that is shown; a game opens in the morning
 	float nextStrike = 4, strikeAge = 9;
 	bool pending = false;
 	Strike strike;
 	uint32_t rng = 77;
 	float random();
-	void moveClock(float part, float seconds, float speed, float daySeconds);
-	void ground(const Input& in, const Air& air, float days, float clock, float temperature);
+	void ground(const Input& in, const Air& air, float spells);
 	void light(float month);
 };
 }
