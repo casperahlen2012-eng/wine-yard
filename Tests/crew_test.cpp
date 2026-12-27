@@ -82,13 +82,13 @@ static void hexagons()
 		}
 	}
 	EXPECT(std::fabs(hex::depth(0, 0) - hex::Apothem) < 0.01f);
-	// A place of work in the field is always inside the tile and never on a ridge, except for the straddling robot.
+	// A place of work in the field is always inside the tile and never on a ridge.
 	for (int a = 0; a < (int)Act::Press; a++) for (int t = 0; t < 5; t++) for (int s = -1; s <= 1; s += 2)
 	{
-		FieldPose last = fieldPose((Act)a, false, false, true, t, s, 0, 1.3f);
+		FieldPose last = fieldPose((Act)a, false, true, t, s, 0, 1.3f);
 		for (float time = 0; time < 200; time += 0.05f)
 		{
-			const FieldPose p = fieldPose((Act)a, false, false, true, t, s, time, 1.3f);
+			const FieldPose p = fieldPose((Act)a, false, true, t, s, time, 1.3f);
 			EXPECT(std::hypot(p.x - last.x, p.y - last.y) < 0.1f && hex::depth(p.x, p.y) > 0.5f && !onRidge(p.x + 36, p.y + hex::centre(2, 0).y));
 			last = p;
 		}
@@ -230,14 +230,12 @@ static void stage()
 	c.setLand(land);
 	CrewStage st;
 	std::set<int> clips;
-	int kinds[(int)Kind::Count] = {}, jets[4] = {}, crates = 0, ridge = 0;
+	int kinds[(int)Creature::Count] = {}, jets[4] = {}, crates = 0, ridge = 0;
 	bool gone = false;
 	for (int n = 0; n < 12000; n++)
 	{
-		scene.day = n / 800;
-		scene.dayPart = (float)(n % 800) / 800.f;
 		scene.sprinkled.clear();
-		if (scene.dayPart < 0.2f) scene.sprinkled.push_back(hex::centre(1, 1));
+		if (n % 800 < 160) scene.sprinkled.push_back(hex::centre(1, 1));
 		if (c.jobs.size() < 8)
 		{
 			const Crew::Land l = land[(size_t)(rnd() * (float)land.size()) % land.size()];
@@ -259,7 +257,7 @@ static void stage()
 			for (const Figure& b : before) if (b.key == f.key) EXPECT(std::hypot(b.x - f.x, b.y - f.y) < 0.6f);
 			kinds[(int)f.kind]++;
 			clips.insert((int)f.clip);
-			if (f.kind != Kind::Worker) ridge += onRidge(f.x, f.y) && std::hypot(f.x + 36, f.y - hex::centre(-2, 1).y) > 12 && std::hypot(f.x - 36, f.y - hex::centre(2, -2).y) > 12;
+			if (f.kind != Creature::Worker) ridge += onRidge(f.x, f.y) && std::hypot(f.x + 36, f.y - hex::centre(-2, 1).y) > 12 && std::hypot(f.x - 36, f.y - hex::centre(2, -2).y) > 12;
 		}
 		gone |= st.figures.size() < before.size();
 		for (const Jet& j : st.jets) jets[j.type]++;
@@ -277,8 +275,47 @@ static void stage()
 	for (size_t i = 0; i < before.size(); i++) EXPECT(before[i].x == st.figures[i].x && before[i].heading == st.figures[i].heading && before[i].scale == st.figures[i].scale && st.figures[i].rate == 0);
 }
 
+// The stage reads what it needs from a real game.
+static void reading()
+{
+	Sim sim(3);
+	for (Tile& t : sim.tiles) { t.owned = false; t.kind = Kind::None; }
+	auto put = [&](int q, int r, Kind k, int turn = 0) { Tile& t = sim.tiles[Sim::index(q, r)]; t.owned = true; t.kind = k; t.turn = turn; return &t; };
+	put(0, 0, Kind::House);
+	put(1, 0, Kind::WaterTower);
+	put(-1, 0, Kind::TastingRoom, 2);
+	put(-1, 1, Kind::Sheep, 4);
+	Tile* wet = put(2, 0, Kind::Field);
+	wet->state = put(-3, 0, Kind::Field)->state = FieldState::Planted;
+	wet->weeds = 0.4f;
+	put(0, 1, Kind::Field)->state = FieldState::Tilled;
+	sim.forecast.assign(1, Weather::Sunny);
+	int spells = 0;
+	for (int i = 0; i < 6; i++)
+	{
+		sim.day = 150 + i * WeatherDays;
+		const CrewScene s = sceneOf(sim);
+		EXPECT(s.fields.size() == 2 && s.tasting.exists && s.tasting.q == -1 && s.tasting.turn == 2 && s.pen.exists && s.pen.turn == 4 && !s.winter);
+		EXPECT(s.sprinkled.size() <= 1);
+		if (!s.sprinkled.empty()) { spells++; EXPECT(std::fabs(s.sprinkled[0].x - 36) < 0.01f); }
+	}
+	EXPECT(spells == 2);
+	sim.forecast[0] = Weather::Rain;
+	for (int i = 0; i < 3; i++) { sim.day += WeatherDays; EXPECT(sceneOf(sim).sprinkled.empty()); }
+	sim.day = 5;
+	EXPECT(sceneOf(sim).winter);
+	// The honeycomb of the rules and that of the walkers are the same.
+	for (int i = 0; i < TileCount; i++)
+	{
+		float x, y;
+		Sim::centre(i, x, y);
+		const Spot c = hex::centre(Sim::qOf(i), Sim::rOf(i));
+		EXPECT(std::hypot(c.x - x, c.y - y) < 0.01f);
+	}
+}
+
 int main()
 {
-	hexagons(); stage(); staff(); machines(); saving(); working();
+	hexagons(); reading(); stage(); staff(); machines(); saving(); working();
 	std::printf("werkers: alles goed\n");
 }
