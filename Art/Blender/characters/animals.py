@@ -125,7 +125,7 @@ FOUR = ["Idle", "Walk", "Run", "Graze", "Rest"]
 
 
 def sheep(name="Sheep", wool="#fbf4e4", face="#4a3f3c", s=1.0, horns=False, lamb=False):
-    a = Animal(name, .0125 * s, 5000)
+    a = Animal(name, .0125 * s, 4800)
     b = a.body
     W = lambda *p: V(p, float) * s
     leg = 1.18 if lamb else 1.0
@@ -176,7 +176,7 @@ def sheep(name="Sheep", wool="#fbf4e4", face="#4a3f3c", s=1.0, horns=False, lamb
 
 def cow(name="Cow", base="#fffaf0", spots="#2f2b2e", calf=False):
     s = .62 if calf else 1.0
-    a = Animal(name, .020 * s, 6500, 1024)
+    a = Animal(name, .020 * s, 5000, 512)
     b = a.body
     W = lambda *p: V(p, float) * s
     hc, hr = W(.90, 0, 1.14), W(.205, .195, .215) * (1.22 if calf else 1)
@@ -231,7 +231,7 @@ def cow(name="Cow", base="#fffaf0", spots="#2f2b2e", calf=False):
 
 
 def horse(name="Horse", coat="#b5713a", mane="#f3dcae", s=1.0, harness=False, donkey=False):
-    a = Animal(name, .020 * s, 7000, 1024)
+    a = Animal(name, .020 * s, 5200, 512)
     b = a.body
     W = lambda *p: V(p, float) * s
     hc, hr = W(.86, 0, 1.70), W(.185, .165, .185)
@@ -309,7 +309,7 @@ def horse(name="Horse", coat="#b5713a", mane="#f3dcae", s=1.0, harness=False, do
 
 def pet(name, kind="dog", coat="#e9a04b", mark="#fff6e6", dark="#7a4a2a"):
     dog = kind == "dog"
-    a = Animal(name, .0082 if dog else .0062, 4500)
+    a = Animal(name, .0082 if dog else .0062, 3600)
     b = a.body
     s = 1.0 if dog else .74
     W = lambda *p: V(p, float) * s
@@ -377,7 +377,7 @@ def pet(name, kind="dog", coat="#e9a04b", mark="#fff6e6", dark="#7a4a2a"):
 
 def bird(name, s=1.0, base="#c9743a", wing="#a4532a", tail="#6d3a24", belly=None, head=None, comb="#dd3b34", bill="#f0a63a", leg="#f0a63a", kind="hen", ring=None):
     """kind: hen, rooster, duck or chick."""
-    a = Animal(name, .0062 * s, 3500)
+    a = Animal(name, .0062 * s, 2600)
     a.kind = "bird"
     b = a.body
     W = lambda *p: V(p, float) * s

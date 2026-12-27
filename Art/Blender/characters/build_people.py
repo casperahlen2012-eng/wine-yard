@@ -16,7 +16,7 @@ import rig
 import scene
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Models", "Characters"))
-TRIANGLES = 9000
+TRIANGLES = 5400
 
 
 def export(path, animations=False):
@@ -37,8 +37,8 @@ def build(name, c):
     """One figure: skinned mesh on the shared skeleton, and its scale in the game."""
     f = crew.build(c)
     names, parents, frames, lengths = rig.bone_table()
-    low, high = np.array([-.50, -.66, -.02]), np.array([.52, .66, 2.16])
-    v, tri, nor, uv = mesh.coat_mesh(f["body"], .0115, low, high, f["relief"], TRIANGLES)
+    low, high = np.array([-.70, -.66, -.02]), np.array([.66, .66, 2.36])
+    v, tri, nor, uv = mesh.coat_mesh(f["body"], .0125, low, high, f["relief"], TRIANGLES)
     picture, _, rough = mesh.paint(name, f["paint"], v, tri, nor, uv, 1024)
     parts = [mesh.Part("figure", v, tri, uv, mesh.limit_weights(crew.weights(f["body"], v, names)), "coat")]
     mats = {"coat": scene.material(f"{name}_coat", picture, rough=rough)}
@@ -48,21 +48,21 @@ def build(name, c):
         w[:, names.index("head")] = 1
         return w
     for at, r in f["eyes"]:
-        ev, ef = mesh.ball(at, r)
+        ev, ef = mesh.ball(at, r, 10, 7)
         parts.append(mesh.Part("eye", ev, ef, mesh.plain_uv(ef), on_head(len(ev)), "eye"))
-        gv, gf = mesh.ball(at + r * [.80, .30, .40], r * [.35, .26, .24], 8, 5)
+        gv, gf = mesh.ball(at + r * [.80, .30, .40], r * [.35, .26, .24], 6, 4)
         parts.append(mesh.Part("glint", gv, gf, mesh.plain_uv(gf), on_head(len(gv)), "glint"))
     mats["eye"] = scene.material(f"{name}_eye", tint=(.022, .015, .013), rough=.15)
     mats["glint"] = scene.material(f"{name}_glint", tint=(.95, .95, .92), rough=.3)
     if f["glasses"]:
-        a = np.linspace(0, 2 * np.pi, 18, endpoint=False)
+        a = np.linspace(0, 2 * np.pi, 14, endpoint=False)
         for c0 in f["glasses"]:
             side = np.sign(c0[1])
-            ring = c0 + np.column_stack([-.05 * np.abs(np.cos(a)) * (np.cos(a) * side > 0), np.cos(a) * .062, np.sin(a) * .056])
-            gv, gf = mesh.tube(ring, .0075, 7, closed=True)
+            ring = c0 + crew.BIG * np.column_stack([-.05 * np.abs(np.cos(a)) * (np.cos(a) * side > 0), np.cos(a) * .062, np.sin(a) * .056])
+            gv, gf = mesh.tube(ring, .0075 * crew.BIG, 7, closed=True)
             parts.append(mesh.Part("glasses", gv, gf, mesh.plain_uv(gf), on_head(len(gv)), "glasses"))
         l, r = f["glasses"]
-        gv, gf = mesh.tube(np.array([l + [.004, -.060, .01], (l + r) / 2 + [.022, 0, .016], r + [.004, .060, .01]]), .0075, 7)
+        gv, gf = mesh.tube(np.array([l + crew.BIG * np.array([.004, -.060, .01]), (l + r) / 2 + crew.BIG * np.array([.022, 0, .016]), r + crew.BIG * np.array([.004, .060, .01])]), .0075 * crew.BIG, 7)
         parts.append(mesh.Part("glasses", gv, gf, mesh.plain_uv(gf), on_head(len(gv)), "glasses"))
         mats["glasses"] = scene.material(f"{name}_glasses", tint=(.05, .035, .03), rough=.3)
     arm = skeleton_object()

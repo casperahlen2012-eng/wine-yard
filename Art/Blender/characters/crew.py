@@ -59,6 +59,14 @@ HC = V([.035, 0, 1.690])                            # centre of the head
 HR = V([.248, .258, .235])
 
 
+NECK = V([.0, 0, 1.455])                            # the head grows from here
+BIG = 1.40
+
+
+def grow(p):
+    return NECK + (p - NECK) * BIG
+
+
 def build(c):
     """Shapes, a paint function and eyes for one figure."""
     b = Body()
@@ -164,7 +172,7 @@ def build(c):
         b.ball("head", H(.205, .128, -.098), R(.016, .018, .016), k=.012, mirror=True, tag="beard")
     # ---- hats
     if hatted in ("straw", "sunhat", "boater"):
-        r = dict(straw=.385, sunhat=.440, boater=.325)[hatted]
+        r = dict(straw=.360, sunhat=.400, boater=.325)[hatted]
         tl = -6
         b.puck("head", H(-.012, 0, .118), (r * s, r * s), .013, .012, tl, .008, tag="hat")
         if hatted == "sunhat":
@@ -197,6 +205,19 @@ def build(c):
         b.cone("spine_03", (.152, .020, 1.335), (.166, .000, 1.240), .022, .034, 1, .006, tag="scarf")
     elif top != "top" or c["pattern"] in ("check", "vertical") or (c["sleeves"] == "long"):
         b.puck("spine_03", (.008, 0, 1.378), (.108, .114), .022, .014, -10, .004, tag="collar")
+
+    # ---- the toy proportions: everything on the head bone grows
+    on_head = V([q[0] == "head" for q in b.shapes])
+    for i in np.nonzero(on_head)[0]:
+        q = list(b.shapes[i])
+        q[2] = grow(q[2])
+        if q[1] == "cone":
+            q[3], q[4], q[5] = grow(q[3]), q[4] * BIG, q[5] * BIG
+        else:
+            q[4] = q[4] * BIG
+            if q[1] == "puck":
+                q[5] = (q[5][0] * BIG, q[5][1])
+        b.shapes[i] = tuple(q)
 
     # ------------------------------------------------ paint
     col = {k: C.get(c[k], C["white"]) for k in ("skin", "hair", "hat_color", "band", "top", "top2", "bottom", "shoes")}
@@ -266,8 +287,10 @@ def build(c):
         return out
 
     def paint(p, n):
+        i = b.nearest(p)
+        tag = V(b.tags, object)[i]
+        p = np.where(on_head[i][:, None], NECK + (p - NECK) / BIG, p)        # the head is painted at its first size
         x, y, z = p.T
-        tag = b.owner(p)
         out = np.broadcast_to(col["skin"], p.shape).copy()
         shirt = fabric(p, col["top"], col["top2"] if c["pattern"] else col["top"], c["pattern"])
         coat = np.broadcast_to(col["top2"], p.shape)
@@ -350,8 +373,8 @@ def build(c):
         # soft shading: undersides and folds a little darker, like a painted miniature
         shade = 1 - .13 * np.clip(-n[:, 2], 0, 1) + .05 * np.clip(n[:, 2], 0, 1)
         return np.clip(out * shade[:, None], 0, 1), np.zeros(len(p)), .62
-    eyes = [(H(.232, y * .095, .005), R(.020, .023, .034)) for y in (1, -1)]
-    return dict(body=b, relief=(relief, .03), paint=paint, eyes=eyes, glasses=[H(.262, y * .098, .003) for y in (1, -1)] if c["glasses"] else None, scale=c["tall"] / 1.98 if c["tall"] > 1.3 else c["tall"] / 2.02)
+    eyes = [(grow(H(.232, y * .095, .005)), R(.020, .023, .034) * BIG) for y in (1, -1)]
+    return dict(body=b, relief=(relief, .03), paint=paint, eyes=eyes, glasses=[grow(H(.262, y * .098, .003)) for y in (1, -1)] if c["glasses"] else None, scale=c["tall"] / 1.70)
 
 
 def weights(shapes, p, bones):

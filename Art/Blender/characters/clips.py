@@ -1,7 +1,7 @@
 """Every animation of the people, written as functions of time (0..1 through the clip)."""
 import numpy as np
 
-from rig import Pose, axis_angle, frame, rx, ry, rz, unit
+from rig import Pose, axis_angle, frame, rx, ry, rz, skeleton, unit
 
 TAU = 2 * np.pi
 CLIPS = {}
@@ -194,7 +194,7 @@ def talk(t):
 def taste_wine(t):
     p = swing_pose(t)
     # swirl, smell, sip, lower
-    at = keys(t, (0, (.30, -.13, 1.10)), (.30, (.30, -.13, 1.12)), (.40, (.37, -.05, 1.44)), (.52, (.37, -.05, 1.44)), (.60, (.355, -.03, 1.48)), (.70, (.355, -.03, 1.48)), (.84, (.30, -.13, 1.10)))
+    at = keys(t, (0, (.30, -.13, 1.10)), (.30, (.30, -.13, 1.12)), (.40, (.46, -.06, 1.47)), (.52, (.46, -.06, 1.47)), (.60, (.45, -.04, 1.51)), (.70, (.45, -.04, 1.51)), (.84, (.30, -.13, 1.10)))
     tip = float(keys(t, (0, 0), (.40, 0), (.44, 28), (.52, 28), (.60, 58), (.68, 62), (.80, 0)))
     s = float(keys(t, (0, 0), (.06, 1), (.24, 1), (.32, 0)))
     at = at + s * .018 * np.array([np.cos(TAU * t * 12), np.sin(TAU * t * 12), 0])
@@ -209,7 +209,7 @@ def wave_clip(t):
     u = float(keys(t, (0, 0), (.24, 1), (.76, 1), (1, 0), loop=False))
     k = np.sin(TAU * t * 4.2) * u
     p.arm("r", swing=4 + 20 * u, bend=18, out=9)
-    low, high = np.array([.08, -.24, .80]), np.array([.20, -.44 - .09 * k, 1.60])
+    low, high = np.array([.08, -.24, .80]), np.array([.18, -.56 - .09 * k, 1.58])
     mid = np.array([.42, -.38, 1.15]) * np.sin(np.pi * u) * .35
     p.hold("r", low + (high - low) * u + mid, (1 - u) * np.array([.95, .3, 0]) + u * unit([.05, 1, .15 * k]), (1 - u) * np.array([.2, 0, -1]) + u * unit([.05, -.30 * k, 1]), (-.25, -.9, -.5), grip=.12)
     p.look(down=-5 * u, turn=-8 * u)
@@ -225,7 +225,7 @@ def cheer(t):
     for s, k in (("l", 1), ("r", -1)):
         p.foot(s, x=0, y=k * .12, lift=jump * .8, pitch=min(48, jump * 420))
         z = 1.62 + .22 * np.sin(TAU * t) + jump
-        p.hold(s, (.16, k * (.42 + .05 * np.cos(TAU * t)), z), (.95, -k * .3, 0), (0, k * .12, 1), (-.2, k * .9, -.3), grip=.95)
+        p.hold(s, (.16, k * (.55 + .04 * np.cos(TAU * t)), z), (.95, -k * .3, 0), (0, k * .12, 1), (-.2, k * .9, -.3), grip=.95)
     p.spine(lean=-5 + dip * 160)
     p.look(down=-14)
     return p
@@ -236,7 +236,7 @@ def wipe(t):
     p = swing_pose(t)
     u = float(keys(t, (0, 0), (.28, 1), (.68, 1), (1, 0), loop=False))
     y = float(keys(t, (.26, -.10), (.60, .10), loop=False))
-    low, high = np.array([.08, -.24, .80]), np.array([.33, y, 1.66])
+    low, high = np.array([.08, -.24, .80]), np.array([.47, y, 1.56])
     p.hold("r", low + (high - low) * u + np.array([.20, -.10, 0]) * np.sin(np.pi * u), (1 - u) * np.array([.95, .3, 0]) + u * np.array([-.2, 0, 1.]), (1 - u) * np.array([.2, 0, -1]) + u * np.array([-.1, 1., .1]), (.5, -.9, .1), grip=.35)
     p.spine(lean=2 + 5 * u)
     p.look(down=10 * u, turn=-60 * y * u)
@@ -473,14 +473,14 @@ def _drive(t, seat, wheel, radius, tilt, feet):
 
 @clip("Drive", 4.0)
 def drive(t):
-    """Grandma's tractor: seat 0.65 above the foot plates."""
-    return _drive(t, .65, (.47, .225), .19, 60, .56)
+    """Grandma's tractor: seat 0.63 above the foot plates."""
+    return _drive(t, .63, (.38, .27), .17, 60, .62)
 
 
 @clip("DriveCab", 4.0)
 def drive_cab(t):
     """Modern cab: seat 0.40 above the floor, legs further forward."""
-    return _drive(t, .40, (.54, .17), .175, 45, .60)
+    return _drive(t, .40, (.35, .17), .15, 45, .60)
 
 
 @clip("Sit", 5.0)
@@ -493,6 +493,20 @@ def sit(t):
 
 
 # ------------------------------------------------------------------ baking
+def lift_head(D, P):
+    """A big head must not sink into the chest or the hands: above 10 degrees it follows only for a quarter."""
+    names, _, joints, _ = skeleton()
+    neck, head = names.index("neck_01"), names.index("head")
+    down = np.degrees(np.arcsin(np.clip(-D[head][2, 0], -1, 1)))
+    if down <= 10:
+        return
+    side = np.cross([0, 0, 1.0], D[head][:, 0])
+    back = (down - 10) * .75
+    D[neck] = axis_angle(side / np.linalg.norm(side), -back * .5) @ D[neck]
+    D[head] = axis_angle(side / np.linalg.norm(side), -back) @ D[head]
+    P[head] = P[neck] + D[neck] @ (joints[head] - joints[neck])
+
+
 def bake(name):
     """Frames of a clip as (turns, positions, carried bone) in the average adult's space."""
     c = CLIPS[name]
@@ -501,6 +515,7 @@ def bake(name):
     for f in range(n + 1):
         p = c["make"](f / n if not (c["loop"] and f == n) else 0.0)
         D, P = p.solve()
+        lift_head(D, P)
         P[1:] += getattr(p, "offset", 0)
         frames.append((D, P, getattr(p, "both", None)))
     return frames
