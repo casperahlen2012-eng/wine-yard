@@ -10,14 +10,14 @@ struct Ray { Vec3 from, dir; };                    // dir has length 1
 struct ViewLimits
 {
 	float minX = -100, minY = -100, maxX = 100, maxY = 100;
-	float nearest = 11, farthest = 430;            // metres from the camera to the focus
+	float nearest = 14, farthest = 260;            // metres from the camera to the focus
 };
 
 class ViewRig
 {
 public:
-	/// Lens. A long lens gives the calm look of a scale model.
-	static constexpr float FovDegrees = 36.f;
+	/// Lens. A long lens makes the world look like a miniature.
+	static constexpr float FovDegrees = 30.f;
 
 	void jump(float x, float y, float distance, float yawDegrees);
 	void setLimits(const ViewLimits& l);
@@ -35,7 +35,7 @@ public:
 	void goTo(float x, float y, float distance = 0);
 	void update(float seconds);
 
-	Vec3 focus() const { return {x, y, z}; }
+	Vec3 focus() const { return {x, y, 0}; }
 	Vec3 camera() const;
 	float yaw() const { return yawNow; }           // degrees, not wrapped
 	float pitch() const;                           // degrees below the horizon
@@ -49,13 +49,13 @@ public:
 private:
 	void clampTarget();
 	ViewLimits limits;
-	float x = 0, y = 0, z = 0, yawNow = 0, tiltNow = 0, logNow = 4;
+	float x = 0, y = 0, yawNow = 0, tiltNow = 0, logNow = 4;
 	float wantX = 0, wantY = 0, wantYaw = 0, wantTilt = 0, wantLog = 4;
 	float speedX = 0, speedY = 0;
 	float anchorX = 0, anchorY = 0;
 	bool anchored = false;
 };
 
-/// First point where the ray meets the hills. False when it never does within `reach` metres.
-bool hitTerrain(const Ray& ray, Vec3& hit, float reach = 2500.f);
+/// Where the ray meets the ground, which is flat at height 0. False when it looks up or away.
+bool hitGround(const Ray& ray, Vec3& hit, float reach = 2500.f);
 }

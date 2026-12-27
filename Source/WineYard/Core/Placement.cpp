@@ -37,7 +37,7 @@ Pick pick(const Sim& sim, const Ray& ray, float slack)
 	Pick best;
 	float bestT = 1e9f;
 	Vec3 ground;
-	if (hitTerrain(ray, ground))
+	if (hitGround(ray, ground))
 	{
 		best.at = ground;
 		bestT = (ground.x - ray.from.x) * ray.dir.x + (ground.y - ray.from.y) * ray.dir.y + (ground.z - ray.from.z) * ray.dir.z;

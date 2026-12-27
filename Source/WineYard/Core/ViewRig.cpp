@@ -1,5 +1,4 @@
 #include "ViewRig.h"
-#include "WineSim.h"
 #include <cmath>
 
 namespace wy
@@ -19,7 +18,6 @@ void ViewRig::jump(float toX, float toY, float distance, float yawDegrees)
 	anchored = false;
 	clampTarget();
 	x = wantX; y = wantY;
-	z = terrainHeight(x, y);
 }
 
 void ViewRig::setLimits(const ViewLimits& l)
@@ -110,7 +108,6 @@ void ViewRig::update(float seconds)
 	x += (wantX - x) * k; y += (wantY - y) * k;
 	yawNow += (wantYaw - yawNow) * ease(10.f, seconds);
 	tiltNow += (wantTilt - tiltNow) * ease(10.f, seconds);
-	z += (terrainHeight(x, y) - z) * ease(6.f, seconds);
 }
 
 float ViewRig::distance() const { return std::exp(logNow); }
@@ -121,16 +118,15 @@ float ViewRig::height01() const
 }
 float ViewRig::pitch() const
 {
-	// Low and close to the vines, steeper from high up.
+	// Lower close to a tile, steeper from high up.
 	const float t = height01(), s = t * t * (3 - 2 * t);
-	return limit(27.f + 29.f * s + tiltNow, 12.f, 80.f);
+	return limit(33.f + 17.f * s + tiltNow, 15.f, 80.f);
 }
 
 Vec3 ViewRig::camera() const
 {
 	const float d = distance(), p = pitch() * Deg, a = yawNow * Deg;
-	Vec3 c{x - std::cos(a) * std::cos(p) * d, y - std::sin(a) * std::cos(p) * d, z + std::sin(p) * d + 1.f};
-	c.z = std::fmax(c.z, terrainHeight(c.x, c.y) + 2.5f);
+	Vec3 c{x - std::cos(a) * std::cos(p) * d, y - std::sin(a) * std::cos(p) * d, std::sin(p) * d + 0.8f};
 	return c;
 }
 
@@ -149,25 +145,12 @@ bool ViewRig::settled() const
 		&& std::fabs(wantYaw - yawNow) + std::fabs(wantTilt - tiltNow) < 0.05f && std::fabs(speedX) + std::fabs(speedY) < 0.05f;
 }
 
-bool hitTerrain(const Ray& ray, Vec3& hit, float reach)
+bool hitGround(const Ray& ray, Vec3& hit, float reach)
 {
-	auto above = [&](float t) { return ray.from.z + ray.dir.z * t - terrainHeight(ray.from.x + ray.dir.x * t, ray.from.y + ray.dir.y * t); };
-	float at = 0, gap = above(0);
-	if (gap < 0) return false;
-	while (at < reach)
-	{
-		// The hills are never steeper than about 1 in 10, so a step of 0.6 times the gap cannot skip one.
-		const float ahead = at + std::fmax(gap * 0.6f, 0.25f), next = above(ahead);
-		if (next <= 0)
-		{
-			float lo = at, hi = ahead;
-			for (int i = 0; i < 24; i++) { const float mid = (lo + hi) * 0.5f; (above(mid) > 0 ? lo : hi) = mid; }
-			hit = {ray.from.x + ray.dir.x * hi, ray.from.y + ray.dir.y * hi, 0};
-			hit.z = terrainHeight(hit.x, hit.y);
-			return true;
-		}
-		at = ahead; gap = next;
-	}
-	return false;
+	if (ray.dir.z > -1e-4f || ray.from.z <= 0) return false;
+	const float t = -ray.from.z / ray.dir.z;
+	if (t > reach) return false;
+	hit = {ray.from.x + ray.dir.x * t, ray.from.y + ray.dir.y * t, 0};
+	return true;
 }
 }
