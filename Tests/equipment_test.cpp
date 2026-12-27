@@ -1,4 +1,4 @@
-// Prints the layout for many states of the estate; Tests/equipment_check.py compares it with the models.
+// Prints the layout for many states of the game; Tests/equipment_check.py compares it with the models.
 #include "Equipment/EquipmentLayout.h"
 #include <cassert>
 #include <cstdio>
@@ -7,7 +7,7 @@ using namespace wy;
 
 static void print(const Sim& sim, const char* what)
 {
-	printf("state %s hall=%d cellar=%d\n", what, sim.has(Building::TankHall), sim.has(Building::BarrelCellar));
+	printf("state %s\n", what);
 	for (const Machine& m : equipmentLayout(sim)) printf("%s %.3f %.3f %.3f %.1f %d\n", m.mesh, m.x, m.y, m.z, m.yaw, (int)m.motion);
 }
 

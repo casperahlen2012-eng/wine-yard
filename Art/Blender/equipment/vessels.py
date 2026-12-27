@@ -31,17 +31,17 @@ def open_vat(name, old):
     m.disc_boards(0.615, 8, 0.03, wood, (0, 0, z0 + 0.06))
     for i, z in enumerate((0.25, 0.45, 0.70, 0.97, 1.17)):
         slipped = old and i == 3
-        m.hoop(wall, z - (0.02 if slipped else 0), 0.045, iron, 0.003, 1.6 if slipped else 0, at=m.rng.uniform(100, 170) + i * 40, rivets=iron)
+        m.hoop(wall, z - (0.02 if slipped else 0), 0.045, iron, 0.003, 1.6 if slipped else 0, at=m.rng.uniform(100, 170) + i * 40)
     tap(m, (0, -0.655, z0 + 0.13), "BrassOld" if old else "Brass")
     if old:
         m.lathe([(0.60, 0.52), (0, 0.50)], "Must", 40)                     # rainwater and leaves
         leaf_litter(m, m.rng, 26, (0.05, 0.53), 0.522)
         leaf_litter(m, m.rng, 14, (0.72, 1.0))
-        for _ in range(30):
+        for _ in range(14):
             a = m.rng.uniform(0, 6.28)
             z = m.rng.choice((0.165, z1 - 0.004))
             r = m.rng.uniform(0.60, 0.67) if z < 1 else wall(z) - 0.018
-            m.ball(m.rng.uniform(0.012, 0.03), (r * math.cos(a), r * math.sin(a), z), "Moss", 7, 5, 0.4)
+            m.ball(m.rng.uniform(0.03, 0.065), (r * math.cos(a), r * math.sin(a), z), "Moss", 9, 6, 0.45)
     else:                                                                  # must with its cap of skins
         m.lathe([(0.575, 1.02), (0, 1.04)], "Must", 40)
         def cap(rng):
@@ -58,20 +58,18 @@ def open_vat(name, old):
 
 # ---- stainless steel tanks ---------------------------------------------------------------
 def weld(m, r, z):
-    m.lathe([(r, z - 0.006), (r + 0.0025, z), (r, z + 0.006)], "SteelMatt", 72, crease=80)
+    m.lathe([(r, z - 0.016), (r + 0.009, z - 0.007), (r + 0.009, z + 0.007), (r, z + 0.016)], "SteelMatt", 56, crease=80)
 
 
 def dimple_jacket(m, r, z0, z1, segs=96):
     """Cooling jacket: thin steel blown up between rows of spot welds."""
-    pitch = 2 * math.pi * r / round(2 * math.pi * r / 0.115)
+    pitch = 2 * math.pi * r / round(2 * math.pi * r / 0.24)
     n = round(2 * math.pi * r / pitch)
-    a = np.linspace(0, 2 * math.pi, n * 6 + 1)
-    z = np.linspace(z0, z1, max(2, round((z1 - z0) / pitch)) * 6 + 1)
-    u, w = np.meshgrid(a * n, (z - z0) / pitch * 2 * math.pi, indexing="ij")
+    a = np.linspace(0, 2 * math.pi, n * 8 + 1)
+    z = np.linspace(z0, z1, max(2, round((z1 - z0) / pitch)) * 8 + 1)
     k = 2 * math.pi
-    u = u * 1.0
-    puff = 0.0085 * (1 - ((np.cos(a * n)[:, None] + 1) / 2 * (np.cos((z - z0) / pitch * k)[None] + 1) / 2) ** 0.8)
-    edge = np.minimum(1, np.minimum(z - z0, z1 - z) / 0.03)
+    puff = 0.022 * (1 - ((np.cos(a * n)[:, None] + 1) / 2 * (np.cos((z - z0) / pitch * k)[None] + 1) / 2) ** 0.8)
+    edge = np.minimum(1, np.minimum(z - z0, z1 - z) / 0.05)
     puff = puff * edge[None] + 0.001
     rr = r + puff
     p = np.stack([rr * np.cos(a)[:, None], rr * np.sin(a)[:, None], np.broadcast_to(z, rr.shape)], -1)
@@ -110,8 +108,8 @@ def manway(m, r, z, w=0.23, h=0.29):
 def tank(name, r, z0, height, seed, legs=4, jackets=(), door=True, ladder=False, plate=0.82):
     """Closed tank. z0 is the bottom of the straight wall, height its length."""
     m = Model(name, seed)
-    z1, cone, top = z0 + height, r * 0.20, r * 0.24
-    m.lathe([(0, z0 - cone), (r * 0.12, z0 - cone), (r - 0.05, z0 - 0.028, 0.05), (r, z0 + 0.04, 0.05), (r, z1 - 0.04, 0.05), (r - 0.05, z1 + 0.024, 0.05), (0.21, z1 + top - 0.02, 0.02), (0.21, z1 + top + 0.06), (0, z1 + top + 0.06)], "Steel", 72)
+    z1, cone, top = z0 + height, r * 0.20, r * 0.34
+    m.lathe([(0, z0 - cone), (r * 0.12, z0 - cone), (r - 0.05, z0 - 0.028, 0.05), (r, z0 + 0.04, 0.05), (r, z1 - 0.04, 0.05), (r * 0.93, z1 + top * 0.36, 0.08), (r * 0.70, z1 + top * 0.76, 0.10), (0.21, z1 + top - 0.02, 0.02), (0.21, z1 + top + 0.06), (0, z1 + top + 0.06)], "Steel", 72)
     sheets = max(1, round(height / 1.0))
     for i in range(1, sheets):
         weld(m, r, z0 + height * i / sheets)
@@ -273,7 +271,7 @@ def barrel(m, old=False, brand=True, stain=True, variant=0):
     m.staves(barrel_radius, -half, half, 24, wood, None, thick=0.027, steps=8, jitter=0.0015 if old else 0.0004, gap=0.002 if old else 0.0010)
     for s in (-1, 1):
         for z, w in ((half - 0.028, 0.042), (half - 0.125, 0.036), (half - 0.27, 0.036)):
-            m.hoop(barrel_radius, s * z, w, iron, 0.0022, at=m.rng.uniform(0, 360), segs=40, rivets=iron)
+            m.hoop(barrel_radius, s * z, w, iron, 0.0022, at=m.rng.uniform(0, 360), segs=40)
         with m.at(rot=(0, 0 if s > 0 else 180, m.rng.uniform(0, 180) if old else 0)):
             m.disc_boards(HEAD - 0.020, 6, 0.02, wood, (0, 0, half - 0.042))
             m.lathe([(HEAD - 0.022, half - 0.05), (HEAD - 0.027, half - 0.002)], wood, 32)
@@ -362,7 +360,7 @@ def everything():
     yield open_vat("SM_Vat_Old", True)
     yield open_vat("SM_Vat_Oak", False)
     yield small_tank()
-    yield tank("SM_Tank_Medium", 0.74, 0.62, 1.70, 25, jackets=((0.50, 0.72),))
-    yield tank("SM_Tank_Large", 0.98, 0.72, 2.45, 26, legs=5, jackets=((0.34, 0.50), (0.66, 0.90)), ladder=True, plate=0.58)
+    yield tank("SM_Tank_Medium", 0.76, 0.58, 1.20, 25, jackets=((0.50, 0.72),))
+    yield tank("SM_Tank_Large", 0.98, 0.62, 1.75, 26, legs=5, jackets=((0.34, 0.50), (0.66, 0.90)), ladder=True, plate=0.58)
     yield concrete_egg()
     yield from barrels()

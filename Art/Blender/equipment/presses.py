@@ -10,9 +10,9 @@ def pi2(i, n):
 
 
 def leaf_litter(m, rng, count, spread, z=0.004, mat="LeafDry"):
-    for _ in range(count):
+    for _ in range(count // 2):
         a, r = rng.uniform(0, 6.28), rng.uniform(*spread)
-        m.leaf((r * math.cos(a), r * math.sin(a), z), rng.uniform(0.04, 0.08), mat)
+        m.leaf((r * math.cos(a), r * math.sin(a), z), rng.uniform(0.09, 0.14), mat)
 
 
 def tub(m, r, h, wood, iron, wine=True, segs=40):
@@ -46,37 +46,34 @@ def basket_press(name, old):
     lip = [(-0.055, 0.075), (-0.055, 0), (0.055, 0), (0.055, 0.075), (0.043, 0.075), (0.043, 0.012), (-0.043, 0.012), (-0.043, 0.075)]
     m.extrude(lip, 0.22, iron, 0.002, (0, -0.65, 0.372), (96, 0, 0), smooth=5)
     # basket of slats, in two halves that open on hinge pins
-    count, gone, broken = 34, (6, 21) if old else (), 27 if old else -1
+    count, gone, broken = 16, (3,) if old else (), 12 if old else -1
     for i in range(count):
         if i in gone:
             continue
         a = pi2(i + 0.5, count)
         with m.at((0.435 * math.cos(a), 0.435 * math.sin(a), 0), (0, 0, math.degrees(a))):
             h = 0.33 if i == broken else 0.76
-            tilt = m.rng.uniform(-1.6, 1.6) if old else 0
-            m.box((0.022, 0.058, h), (0, 0, 0.40 + h / 2 + (m.rng.uniform(-0.012, 0.012) if old else 0)), wood, (tilt, 0, 0), 0.004, 0.003 if old else 0, seg=4)
+            tilt = m.rng.uniform(-3, 3) if old else 0
+            m.box((0.036, 0.135, h), (0, 0, 0.40 + h / 2 + (m.rng.uniform(-0.012, 0.012) if old else 0)), wood, (tilt, 0, 0), 0.004, 0.003 if old else 0, seg=4)
     for z in (0.47, 0.78, 1.09):
-        m.ring(0.447, 0.455, 0.045, iron, (0, 0, z - 0.022), segs=68)
-        for i in range(0, count, 1 if not old else 2):
-            a = pi2(i + 0.5, count)
-            m.rivet((0.455 * math.cos(a), 0.455 * math.sin(a), z), (math.cos(a), math.sin(a), 0), 0.007, steel)
+        m.ring(0.450, 0.466, 0.06, iron, (0, 0, z - 0.03), segs=48)
         for s in (-1, 1):
             m.box((0.05, 0.05, 0.05), (s * 0.475, 0, z), iron, c=0.008)
     for s in (-1, 1):
         m.cyl(0.010, 0.80, steel, (s * 0.482, 0, 0.42), segs=10)
         m.ball(0.017, (s * 0.482, 0, 1.225), steel, 10, 6)
     m.cyl(0.075, 0.05, iron, (0, 0, 0.36), segs=20, c=0.01)
-    m.screw(0.033, 1.72, 0.030, steel, (0, 0, 0.38), segs=12)
+    m.screw(0.048, 1.45, 0.075, steel, (0, 0, 0.38), segs=12)
     # pomace: pressed skins inside
     top = 0.62 if old else 0.80
     m.lathe([(0.42, 0.40), (0.42, top), (0.04, top + 0.02)], "Must", 32)
     if old:
         leaf_litter(m, m.rng, 16, (0.10, 0.38), top + 0.03)
         leaf_litter(m, m.rng, 22, (0.45, 1.0))
-        for _ in range(26):
+        for _ in range(12):
             a, z = m.rng.uniform(0, 6.28), m.rng.choice((0.0, 0.458))
             r = m.rng.uniform(0.50, 0.60) if z else m.rng.uniform(0.5, 0.68)
-            m.ball(m.rng.uniform(0.012, 0.035), (r * math.cos(a), r * math.sin(a), z), "Moss", 7, 5, 0.35)
+            m.ball(m.rng.uniform(0.03, 0.07), (r * math.cos(a), r * math.sin(a), z), "Moss", 9, 6, 0.4)
     with m.at((0, -0.96, 0), (0, 0, 15)):
         tub(m, 0.24, 0.27, wood, "RustHeavy" if old else "Galvanised", not old)
     # head: travels down the spindle
@@ -88,9 +85,9 @@ def basket_press(name, old):
         h.box((0.62, 0.10, 0.085), (0, s * 0.12, z + 0.164), wood, bow=0.004 if old else 0)
     z += 0.207
     h.lathe([(0.04, z), (0.165, z, 0.01), (0.165, z + 0.035, 0.015), (0.10, z + 0.06, 0.03), (0.085, z + 0.15, 0.01), (0.04, z + 0.15)], iron, 32)
-    for i in range(24):                                             # ratchet teeth
-        a = pi2(i, 24)
-        h.box((0.03, 0.018, 0.032), (0.125 * math.cos(a), 0.125 * math.sin(a), z + 0.085), iron, (0, 0, math.degrees(a)), 0.003)
+    for i in range(10):                                             # ratchet teeth
+        a = pi2(i, 10)
+        h.box((0.05, 0.045, 0.045), (0.125 * math.cos(a), 0.125 * math.sin(a), z + 0.085), iron, (0, 0, math.degrees(a)), 0.003)
     h.lathe([(0.04, z + 0.105), (0.15, z + 0.105, 0.006), (0.15, z + 0.125, 0.006), (0.08, z + 0.135, 0.02), (0.07, z + 0.20, 0.01), (0.036, z + 0.20)], iron, 32)
     for s in (-1, 1):
         h.box((0.035, 0.035, 0.09), (s * 0.135, 0, z + 0.14), steel, (0, s * 20, 0))
@@ -140,11 +137,11 @@ def hydraulic_press():
     m.lathe([(0.52, 0.335), (0, 0.335)], "WineRed", 48)
     m.pipe([(0, -0.50, 0.31), (0, -0.66, 0.31), (0, -0.70, 0.24)], 0.030, steel, 0.05, 20)
     m.ring(0.029, 0.044, 0.02, steel, (0, -0.56, 0.31), (90, 0, 0), segs=24)
-    count = 48
+    count = 22
     for i in range(count):
         a = pi2(i + 0.5, count)
         with m.at((0.43 * math.cos(a), 0.43 * math.sin(a), 0.72), (0, 0, math.degrees(a))):
-            m.box((0.010, 0.046, 0.78), (0, 0, 0), steel, c=0.003, seg=1)
+            m.box((0.022, 0.095, 0.78), (0, 0, 0), steel, c=0.003, seg=1)
     for z in (0.36, 0.72, 1.07):
         m.ring(0.435, 0.447, 0.06, "SteelMatt", (0, 0, z - 0.03), segs=64)
         for s in (-1, 1):
@@ -254,8 +251,8 @@ def pneumatic_press():
         m.cyl(0.016, 0.018, "LampGreen", (0.02, -0.468, 1.12), (90, 0, 0), 0.004, 16)
         m.cyl(0.016, 0.018, "LampAmber", (-0.05, -0.468, 1.12), (90, 0, 0), 0.004, 16)
         m.quad(0.09, 0.09, (0.03, -0.4705, 0.92), (90, 0, 0), "Labels", CELLS["Warning"])
-        for i in range(9):
-            m.box((0.004, 0.50, 0.018), (0.262, 0, 0.62 + i * 0.035), "PaintDark", (0, 20, 0), 0.001, seg=1)
+        for i in range(5):
+            m.box((0.008, 0.50, 0.035), (0.262, 0, 0.62 + i * 0.07), "PaintDark", (0, 20, 0), 0.001, seg=1)
         light_tower(m, (0.12, 0.30, 1.66))
     # inlet pipe on the other side
     m.pipe([(-1.44, 0, zc), (-1.72, 0, zc), (-1.72, 0, 0.55), (-1.72, -0.40, 0.55)], 0.050, steel, 0.14, 22)

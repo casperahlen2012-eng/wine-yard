@@ -1,8 +1,9 @@
 #include "Equipment/EquipmentLayout.h"
 #include <algorithm>
 
-// The presses, crushers and bottling stand on the west side of the barn, around the spot where the rules send the
-// workers. Vats stand along the front of the barn, steel tanks beside the tank hall, barrels around the barrel cellar.
+// The winery room is open at the front (x = -5) and the camera looks in along +X. Work runs from the left to the right:
+// grapes come in at the door and are pressed (y -8 to -3), ferment in the middle (y -3 to 3) and age in oak on the
+// right (y 3 to 8). Bottling and full boxes stand along the front, and x -2 to -0.5 stays free to walk.
 namespace wy
 {
 static void addCrates(const Sim& sim, std::vector<Machine>& out)
@@ -18,8 +19,8 @@ static void addCrates(const Sim& sim, std::vector<Machine>& out)
 	if (crates.empty()) crates.assign(3, modern ? "SM_CrateModern" : "SM_Crate");
 	for (int i = 0; i < (int)crates.size(); i++)
 	{
-		const int column = i / 3 % 4, row = i / 12, up = i % 3;
-		out.push_back({crates[(size_t)i], 26.5f - row * 0.5f, -24.6f + column * 0.68f, up * 0.295f, 180.f + (float)((i * 7) % 5 - 2)});
+		const int column = i / 3 % 3, row = i / 9, up = i % 3;
+		out.push_back({crates[(size_t)i], 0.05f + row * 0.55f, -7.6f + column * 0.7f, up * 0.295f, 180.f + (float)((i * 7) % 5 - 2)});
 	}
 }
 
@@ -27,14 +28,15 @@ static void addBottles(const Sim& sim, std::vector<Machine>& out)
 {
 	int count = 0;
 	for (const BottleLot& lot : sim.bottles) count += lot.count;
+	if (count > 0) out.push_back({"SM_WineCase", -3.2f, -5.2f, 0, 180});
 	if (count <= 72)
 	{
 		for (int i = 0; i < (count + 5) / 6; i++)
-			out.push_back({"SM_Carton", 41.4f + (i % 6) * 0.32f, -22.6f, (i / 6) * 0.32f, 90.f + (float)((i * 5) % 7 - 3)});
+			out.push_back({"SM_Carton", -3.2f, -7.7f + (i % 6) * 0.32f, (i / 6) * 0.32f, 180.f + (float)((i * 5) % 7 - 3)});
 		return;
 	}
-	static const float places[] = {42.0f, 43.3f, 49.2f, 50.5f};
-	for (int i = 0; i < std::min(4, (count + 371) / 372); i++) out.push_back({"SM_Pallet_Cartons", places[i], -22.2f, 0, 90});
+	static const float places[][2] = {{-2.95f, -7.4f}, {-2.95f, -6.5f}, {-4.25f, -7.4f}, {-4.25f, -6.5f}};
+	for (int i = 0; i < std::min(4, (count + 371) / 372); i++) out.push_back({"SM_Pallet_Cartons", places[i][0], places[i][1], 0, 180});
 }
 
 std::vector<Machine> equipmentLayout(const Sim& sim)
@@ -43,46 +45,52 @@ std::vector<Machine> equipmentLayout(const Sim& sim)
 	auto put = [&out](const char* mesh, float x, float y, float yaw = 180, float z = 0) { out.push_back({mesh, x, y, z, yaw}); };
 	auto part = [&out](const char* mesh, float x, float y, Motion motion, float px = 0, float py = 0, float pz = 0) { out.push_back({mesh, x, y, 0, 180, motion, px, py, pz}); };
 
-	constexpr float PressX = 29, PressY = -27;
-	const int press = sim.level(Upgrade::Press);
-	switch (press)
+	// Pressing
+	switch (sim.level(Upgrade::Press))
 	{
-	case 0: put("SM_Press_Old", PressX, PressY); part("SM_Press_Old_Head", PressX, PressY, Motion::PressHead); break;
-	case 1: put("SM_Press_Restored", PressX, PressY); part("SM_Press_Restored_Head", PressX, PressY, Motion::PressHead); break;
-	case 2: put("SM_Press_Hydraulic", PressX, PressY); part("SM_Press_Hydraulic_Head", PressX, PressY, Motion::PressHead); break;
-	default: put("SM_Press_Pneumatic", PressX, PressY); part("SM_Press_Pneumatic_Drum", PressX, PressY, Motion::PressDrum, 0, 0, 1.42f); break;
+	case 0: put("SM_Press_Old", 2.9f, -4.5f); part("SM_Press_Old_Head", 2.9f, -4.5f, Motion::PressHead); break;
+	case 1: put("SM_Press_Restored", 2.9f, -4.5f); part("SM_Press_Restored_Head", 2.9f, -4.5f, Motion::PressHead); break;
+	case 2: put("SM_Press_Hydraulic", 3.2f, -4.4f); part("SM_Press_Hydraulic_Head", 3.2f, -4.4f, Motion::PressHead); break;
+	default: put("SM_Press_Pneumatic", 4.05f, -4.95f); part("SM_Press_Pneumatic_Drum", 4.05f, -4.95f, Motion::PressDrum, 0, 0, 1.42f); break;
 	}
-	put(press < 2 ? "SM_Crusher_Old" : "SM_Destemmer", 29, press < 2 ? -30.5f : -31.5f);
-	if (press < 2) put("SM_Pump_Old", 30.4f, -32.4f); else put("SM_Pump_Modern", 31.6f, -34.2f);
-	if (press >= 1) put("SM_Hose", 26.6f, -32.6f);
-	if (press >= 3) put("SM_SortingTable", 26.2f, -29);
+	const int press = sim.level(Upgrade::Press);
+	if (press < 2) { put("SM_Crusher_Old", 3.6f, -6.9f); put("SM_Pump_Old", 2.3f, -6.6f); }
+	else { put("SM_Destemmer", 2.3f, -6.6f); put("SM_Pump_Modern", press == 2 ? 1.2f : 2.6f, -4.1f); }
+	if (press >= 1) put("SM_Hose", 0.5f, 4.6f);
+	if (press >= 3) put("SM_SortingTable", 1.0f, -4.2f);
 
+	// Bottling
 	switch (sim.level(Upgrade::Bottling))
 	{
-	case 0: put("SM_Bottling_Old", 29.2f, -23.2f); break;
-	case 1: put("SM_Bottling_Semi", 29.2f, -23.2f); break;
-	case 2: put("SM_Bottling_Machine", 29.2f, -23.1f); part("SM_Bottling_Machine_Carousel", 29.2f, -23.1f, Motion::Carousel, -0.07f, 0.26f); break;
+	case 0: put("SM_Bottling_Old", -3.5f, 0); break;
+	case 1: put("SM_Bottling_Semi", -3.5f, 0); break;
+	case 2: put("SM_Bottling_Machine", -3.5f, 0); part("SM_Bottling_Machine_Carousel", -3.5f, 0, Motion::Carousel, -0.07f, 0.26f); break;
 	default:
-		put("SM_Bottling_Line", 23, -28);
-		part("SM_Bottling_Line_Carousel", 23, -28, Motion::Carousel, -0.10f, 1.85f);
-		part("SM_Bottling_Line_Turntable", 23, -28, Motion::Carousel, 0, 3.85f);
+		put("SM_Bottling_Line", -3.5f, 0);
+		part("SM_Bottling_Line_Carousel", -3.5f, 0, Motion::Carousel, -0.10f, 1.85f);
+		part("SM_Bottling_Line_Turntable", -3.5f, 0, Motion::Carousel, 0, 3.85f);
 	}
+	put("SM_BottleRack", -3.3f, 7.8f, -90);
 	addCrates(sim, out);
 	addBottles(sim, out);
 
+	// Fermenting: grandma's vats keep their place until the big tanks need it, then retire to the front corner.
 	const int tanks = sim.level(Upgrade::Tanks);
-	put("SM_Vat_Old", 35, -22.1f, 90);
-	if (tanks >= 1) put("SM_Vat_Oak", 36.8f, -22.1f, 90);
-	if (tanks >= 2) { put("SM_Tank_Small", 31.2f, 24.2f); put("SM_Tank_Small", 31.2f, 25.7f); put("SM_Pump_Modern", 28.8f, 28.6f); put("SM_Hose", 28.6f, 30.8f); }
-	if (tanks >= 3) { put("SM_Tank_Medium", 31.2f, 27.6f); put("SM_Tank_Medium", 31.2f, 29.5f); }
-	if (tanks >= 4) { put("SM_Tank_Large", 31.0f, 31.9f); put("SM_Tank_Large", 31.0f, 34.4f); put("SM_Tank_ConcreteEgg", 28.6f, 24.6f); }
+	const bool retired = tanks >= 4;
+	put("SM_Vat_Old", retired ? -3.5f : 3.7f, retired ? 5.35f : -1.9f);
+	if (tanks >= 1) put("SM_Vat_Oak", retired ? -3.5f : 3.7f, retired ? 6.96f : -0.1f);
+	if (tanks >= 2) { put("SM_Tank_Small", 1.0f, 1.35f); put("SM_Tank_Small", 1.0f, 2.52f); }
+	if (tanks >= 3) { put("SM_Tank_Medium", 1.1f, -1.85f); put("SM_Tank_Medium", 1.1f, -0.1f); }
+	if (retired) { put("SM_Tank_Large", 3.7f, -1.85f); put("SM_Tank_Large", 3.7f, 0.45f); put("SM_Tank_ConcreteEgg", 3.8f, 2.4f); }
 
-	put("SM_Barrel_Old_Lying", 32.2f, -30.2f); put("SM_Barrel_Old_Lying", 32.2f, -31.2f);
+	// Ageing: more oak at every level, and at the end racks that go down like stairs towards the camera.
+	put("SM_Barrel_Old_Lying", 0.4f, 6.6f); put("SM_Barrel_Old_Lying", 0.4f, 7.4f);
 	const int barrels = sim.level(Upgrade::Barrels);
-	static const float stacks[] = {-33.3f, -30.8f, -24.6f};
-	for (int i = 0; i < (barrels == 0 ? 0 : barrels == 1 ? 1 : 3); i++) put("SM_BarrelStack", 78.2f, stacks[i]);
-	for (int i = 0; i < (barrels < 3 ? 0 : barrels == 3 ? 4 : 11); i++)
-		for (int up = 0; up < 4; up++) put("SM_BarrelRack", 81 + i * 1.15f, -36.7f, 180, up * 0.80f);
+	if (barrels == 1 || barrels == 2) put("SM_BarrelStack", 4.4f, 4.4f);
+	if (barrels == 2) { put("SM_BarrelStack", 4.4f, 6.78f); put("SM_BarrelStack", 3.2f, 6.78f); }
+	for (int row = 0; row < barrels - 1 && barrels >= 3; row++)
+		for (int column = 0; column < 3; column++)
+			for (int up = 0; up < barrels - row; up++) put("SM_BarrelRack", 4.4f - row * 1.1f, 3.95f + column * 1.55f, 180, up * 0.80f);
 	return out;
 }
 

@@ -7,7 +7,7 @@ namespace wy
 {
 enum class Motion : uint8_t { None, PressHead, PressDrum, Carousel };
 
-/// One model on the estate. Metres and degrees; yaw 0 has the front towards +X, 180 towards the default camera.
+/// One model in the winery room. Metres from the middle of the floor, and degrees; yaw 180 has the front towards the camera.
 struct Machine
 {
 	const char* mesh;
@@ -17,7 +17,7 @@ struct Machine
 	bool operator==(const Machine& o) const { return mesh == o.mesh && x == o.x && y == o.y && z == o.z && yaw == o.yaw; }
 };
 
-/// Everything to draw for this state of the estate.
+/// Everything to draw in the winery for this state of the game.
 std::vector<Machine> equipmentLayout(const Sim& sim);
 
 /// 0..1 while somebody is busy with this winery task, -1 when nobody is.

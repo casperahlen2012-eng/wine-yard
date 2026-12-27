@@ -9,11 +9,6 @@ namespace
 constexpr float CheckEvery = 0.25f;     // seconds between looks at the rules
 constexpr float RunTime = 14.f;         // an automatic machine runs this long for one batch
 constexpr float HeadTravel = 25.f;      // centimetres that a press head comes down
-
-FTransform Place(const wy::Machine& M)
-{
-	return FTransform(FRotator(0, M.yaw, 0), UWYGame::ToWorld(M.x, M.y, M.z));
-}
 }
 
 AWYEquipment::AWYEquipment()
@@ -29,7 +24,18 @@ void AWYEquipment::BeginPlay()
 	if (!Game) return;
 	Game->OnLoaded.AddUObject(this, &AWYEquipment::Forget);
 	Forget();
-	Rebuild(wy::equipmentLayout(Game->GetSim()));
+}
+
+void AWYEquipment::SetRoom(const FTransform& Origin)
+{
+	Room = Origin;
+	bHasRoom = true;
+	if (const UWYGame* Game = UWYGame::Get(this)) Rebuild(wy::equipmentLayout(Game->GetSim()));
+}
+
+FTransform AWYEquipment::Place(const wy::Machine& Machine) const
+{
+	return FTransform(FRotator(0, Machine.yaw, 0), FVector(Machine.x, Machine.y, Machine.z) * 100.0) * Room;
 }
 
 void AWYEquipment::Forget()
@@ -45,7 +51,7 @@ void AWYEquipment::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	const UWYGame* Game = UWYGame::Get(this);
-	if (!Game) return;
+	if (!Game || !bHasRoom) return;
 	SinceCheck += DeltaTime;
 	if (SinceCheck >= CheckEvery)
 	{

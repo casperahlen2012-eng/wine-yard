@@ -1,4 +1,4 @@
-// Presses, tanks, barrels, bottling, crates and bottles. EquipmentLayout decides what stands where.
+// Presses, tanks, barrels, bottling, crates and bottles in the winery room. EquipmentLayout decides what stands where.
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
@@ -16,12 +16,17 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
 
+	/// Tells where the winery room is: the middle of its floor. Nothing is drawn before this call.
+	void SetRoom(const FTransform& Origin);
+
 private:
 	struct FMoving
 	{
 		wy::Machine Machine;
 		TWeakObjectPtr<UStaticMeshComponent> Component;
 	};
+	FTransform Room = FTransform::Identity;
+	bool bHasRoom = false;
 	std::vector<wy::Machine> Shown;
 	TArray<TWeakObjectPtr<USceneComponent>> Parts;
 	TArray<FMoving> Moving;
@@ -33,4 +38,5 @@ private:
 	void Rebuild(const std::vector<wy::Machine>& Wanted);
 	void Forget();                                 // a loaded game must not look like fresh work
 	void Animate(float DeltaTime);
+	FTransform Place(const wy::Machine& Machine) const;
 };

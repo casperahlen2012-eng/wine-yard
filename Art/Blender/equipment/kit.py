@@ -1,7 +1,9 @@
 """Modelling kit for the winemaking equipment.
 
-Every piece is written as plain vertices with exact normals, so edges are bevelled and round
-parts are smooth without any modifiers. Units are metres and Z is up. Models are drawn as you
+The style is a cute miniature: few and thick parts, big round edges, plain warm colours. The
+kit takes care of most of that: SOFT and the numbers next to it make every part chunkier than
+the size that a model asks for. Every piece is written as plain vertices with exact normals, so
+edges are round without any modifiers. Units are metres and Z is up. Models are drawn as you
 see them from the front: X to the right, front towards -Y. export() turns the front to the
 game's +X. UVs are in metres and slots come from looks_equipment.py, as Docs/CONVENTIONS.md asks.
 """
@@ -22,6 +24,11 @@ MODELS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)
 
 # Pictures that are drawn sharp and one to one; their UVs stay as given.
 ATLAS = {"EqLabels"}
+SOFT = 3.0          # how much rounder edges are than asked
+FAT = 1.4           # how much thicker thin bars, pipes and hoops are
+FEWER = 0.55        # share of the staves and boards that is left, each one wider
+# Wood comes in three shades, so that boards next to each other differ.
+SHADES = {"OakOld", "OakWorn", "OakNew", "Pine"}
 
 
 def unit(v):
@@ -68,6 +75,10 @@ class Model:
         finally:
             self.stack.pop()
 
+    def shade(self, mat):
+        """Picks the shade of one board. Calls it makes in turn get the shade itself and keep it."""
+        return mat + self.rng.choice(("", "2", "3")) if mat in SHADES else mat
+
     # ---- raw input -------------------------------------------------------
     def add(self, v, n, uv, faces, mat):
         """uv is in metres. Every piece starts at a random spot of the photo, so no two boards look alike."""
@@ -100,14 +111,15 @@ class Model:
     # ---- pieces ----------------------------------------------------------
     def board(self, length, w, t, mat, c=0.004, bow=0.0, seg=None):
         """Bevelled bar centred on the origin, along local Z. bow bends it a little."""
-        c = min(c, w * 0.3, t * 0.3, length * 0.3)
+        c = min(max(c * SOFT, 0.010), w * 0.32, t * 0.36, length * 0.3)
+        mat = self.shade(mat)
         w2, t2 = w / 2, t / 2
         ring = [((w2, -t2 + c), (1, 0)), ((w2, t2 - c), (1, 0)), ((w2 - c, t2), (0, 1)), ((-w2 + c, t2), (0, 1)),
                 ((-w2, t2 - c), (-1, 0)), ((-w2, -t2 + c), (-1, 0)), ((-w2 + c, -t2), (0, -1)), ((w2 - c, -t2), (0, -1)), ((w2, -t2 + c), (1, 0))]
         q = np.array([r[0] for r in ring])
         nn = np.array([r[1] for r in ring])
         per = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))])
-        seg = seg or max(1, min(12, round(length / 0.2)))
+        seg = seg or max(1, min(12, round(length / 0.4)))
         z = np.linspace(-length / 2 + c, length / 2 - c, seg + 1)
         ph = self.np.random(4) * 6.28
         bx = bow * (np.sin(z / length * 3.1 + ph[0]) - np.sin(ph[0])) if bow else z * 0
@@ -191,17 +203,19 @@ class Model:
 
     def cyl(self, r, h, mat, loc=(0, 0, 0), rot=(0, 0, 0), c=0.003, segs=32):
         """Closed cylinder that stands on loc."""
-        c = min(c, r * 0.45, h * 0.45)
-        self.lathe([(0, 0), (r - c, 0), (r, c), (r, h - c), (r - c, h), (0, h)], mat, segs, loc, rot, crease=50)
+        c = min(max(c * SOFT, 0.006), r * 0.4, h * 0.4)
+        self.lathe([(0, 0), (r - c, 0), (r - c * 0.3, c * 0.3), (r, c), (r, h - c), (r - c * 0.3, h - c * 0.3), (r - c, h), (0, h)], self.shade(mat), min(segs, 28), loc, rot, crease=60)
 
     def ring(self, r0, r1, h, mat, loc=(0, 0, 0), rot=(0, 0, 0), c=0.002, segs=40):
         """Hollow cylinder that stands on loc."""
-        c = min(c, (r1 - r0) * 0.4, h * 0.4)
+        r1 = r0 + max((r1 - r0) * FAT, 0.012)
+        c = min(c * SOFT, (r1 - r0) * 0.4, h * 0.4)
         self.lathe([(r0 + c, 0), (r1 - c, 0), (r1, c), (r1, h - c), (r1 - c, h), (r0 + c, h), (r0, h - c), (r0, c), (r0 + c, 0)], mat, segs, loc, rot, crease=50)
 
     def tube(self, path, r, mat, segs=12, caps=True):
         """Round bar or hose along a path. r may be one radius or one for every point."""
         p = np.array(path, float)
+        r = np.where(np.asarray(r, float) < 0.035, np.maximum(np.asarray(r, float) * FAT, 0.008), r)
         t = np.empty_like(p)
         t[1:-1] = unit(unit(p[2:] - p[1:-1]) + unit(p[1:-1] - p[:-2]))
         t[0], t[-1] = unit(p[1] - p[0]), unit(p[-1] - p[-2])
@@ -234,6 +248,8 @@ class Model:
         if area < 0:
             q = q[::-1]
         k = len(q)
+        c = min(c * SOFT, h * 0.36, np.linalg.norm(np.roll(q, -1, 0) - q, axis=1).min() * 0.35)
+        mat = self.shade(mat)
         e = unit(np.roll(q, -1, 0) - q)
         en = np.stack([e[:, 1], -e[:, 0]], -1)
         pn = np.roll(en, 1, 0)
@@ -269,22 +285,21 @@ class Model:
         t = np.linspace(-math.pi / 2, math.pi / 2, rings)
         self.lathe([(max(r * math.cos(a), 0), r * squash * math.sin(a)) for a in t], mat, segs, loc, rot, crease=80)
 
-    def bolt(self, loc, axis=(0, 0, 1), r=0.009, mat="Galvanised", washer=True):
+    def bolt(self, loc, axis=(0, 0, 1), r=0.009, mat="Galvanised"):
+        r *= 1.6
         with self.along(loc, Vector(loc) + Vector(axis)):
-            if washer:
-                self.cyl(r * 1.7, r * 0.3, mat, segs=14, c=r * 0.1)
             hexagon = [(r * math.cos(a * math.pi / 3), r * math.sin(a * math.pi / 3)) for a in range(6)]
             self.extrude(hexagon, r * 1.1, mat, r * 0.15, (0, 0, r * 0.8))
 
-    def rivet(self, loc, axis, r=0.006, mat="RustHeavy"):
-        with self.along(loc, Vector(loc) + Vector(axis)):
-            self.lathe([(r, 0), (r * 0.8, r * 0.45), (r * 0.4, r * 0.65), (0, r * 0.7)], mat, 8, crease=80)
+    def rivet(self, *_, **__):
+        """Too small for this style."""
 
     def wheel(self, r, rim, spokes, mat, loc=(0, 0, 0), rot=(0, 0, 0), hub=None, spoke=None, width=None):
         """Handwheel or flywheel in the XY plane."""
+        rim, spokes = rim * FAT, min(spokes, 4)
         hub, spoke = hub or r * 0.18, spoke or rim * 0.6
         with self.at(loc, rot):
-            a = np.linspace(0, 2 * math.pi, 12, endpoint=False)
+            a = np.linspace(0, 2 * math.pi, 10, endpoint=False)
             w = (width or rim * 2) / 2
             self.lathe([(r + rim * math.cos(k), w * math.sin(k)) for k in np.append(a, 2 * math.pi)], mat, 48, crease=80)
             self.cyl(hub, w * 2.6, mat, (0, 0, -w * 1.3), segs=24)
@@ -312,6 +327,9 @@ class Model:
 
     def staves(self, radius, z0, z1, count, mat, inner=None, thick=0.028, gap=0.0012, steps=12, jitter=0.0, missing=(), drop=None):
         """Coopered wall. radius(z) gives the outside. inner names the material of the inside."""
+        first, count = count, max(9, round(count * FEWER))
+        drop = {int(k * count / first): v for k, v in drop.items()} if drop else {}
+        gap, thick, steps = max(gap, 0.0025), thick * 1.25, min(steps, 6)
         zs = np.linspace(z0, z1, steps + 1)
         widths = np.array([1 + self.rng.uniform(-0.22, 0.22) for _ in range(count)])
         edge = np.concatenate([[0], np.cumsum(widths / widths.sum())]) * 2 * math.pi
@@ -319,7 +337,7 @@ class Model:
             if i in missing:
                 continue
             a0, a1 = edge[i], edge[i + 1]
-            top = zs.copy()
+            top, tone = zs.copy(), self.shade(mat)
             if jitter:
                 top[-1] += self.rng.uniform(-jitter, jitter) * 2
             shift = self.rng.uniform(-jitter, jitter) * 0.5 if jitter else 0
@@ -329,7 +347,7 @@ class Model:
             rr = np.array([radius(z) for z in top]) + shift + lean * np.linspace(0, 1, steps + 1) * 0.5
             slope = np.gradient(rr, top)
             m = rr.max()
-            e0, e1, bev = gap / m, 0.004 / m, 0.005
+            e0, e1, bev = gap / m, 0.013 / m, 0.011
             cols = [(a0 + e0, thick * 0.55, -0.9), (a0 + e0, bev, -0.75), (a0 + e1, 0, -0.18), (a0 + (a1 - a0) / 3, 0, 0), (a0 + (a1 - a0) * 2 / 3, 0, 0),
                     (a1 - e1, 0, 0.18), (a1 - e0, bev, 0.75), (a1 - e0, thick * 0.55, 0.9)]
 
@@ -344,30 +362,26 @@ class Model:
                     uv.append(np.stack([np.full(steps + 1, a * m), top], -1))
                 return np.array(p), unit(np.array(n)), np.array(uv)
             p, n, uv = surface(1)
-            self.grid(p, n, uv, mat)
+            self.grid(p, n, uv, tone)
             q, k, uv2 = surface(-1)
             if inner:
                 self.grid(q, k, uv2, inner, flip=True)
             for e, s in ((0, -1), (steps, 1)):
                 strip = np.stack([p[1:7, e], q[1:7, e]], 1)
-                self.grid(strip, np.broadcast_to([0, 0, s], strip.shape), np.stack([uv[1:7, e], uv[1:7, e] + [0, thick]], 1), mat, flip=s < 0)
+                self.grid(strip, np.broadcast_to([0, 0, s], strip.shape), np.stack([uv[1:7, e], uv[1:7, e] + [0, thick]], 1), tone, flip=s < 0)
 
-    def hoop(self, radius, z, width, mat, thick=0.0025, tilt=0.0, segs=64, rivets="RustHeavy", at=0.0):
-        """Iron band that follows the wall radius(z)."""
-        zs = np.linspace(z - width / 2, z + width / 2, 4)
-        r = [radius(k) + 0.0008 for k in zs]
-        prof = [(r[0], zs[0]), (r[0] + thick, zs[0] + 0.0006)] + [(q + thick, k) for q, k in zip(r[1:3], zs[1:3])] + [(r[3] + thick, zs[3] - 0.0006), (r[3], zs[3])]
+    def hoop(self, radius, z, width, mat, thick=0.009, tilt=0.0, segs=40, at=0.0, **_):
+        """Thick round band that follows the wall radius(z)."""
+        width *= FAT
+        zs = [z + width * k for k in (-0.5, -0.36, 0.36, 0.5)]
+        r = [radius(k) for k in zs]
+        prof = [(r[0] - 0.003, zs[0]), (r[0] + thick * 0.65, zs[0] + 0.002), (r[1] + thick, zs[1]), (r[2] + thick, zs[2]), (r[3] + thick * 0.65, zs[3] - 0.002), (r[3] - 0.003, zs[3])]
         with self.at((0, 0, 0), (tilt, tilt * 0.7, at)):
-            self.lathe(prof, mat, segs, crease=40)
-            lap = [(a + thick * 0.9, b) for a, b in prof]
-            self.lathe(lap, mat, 4, crease=40, arc=math.degrees(0.07 / r[0]))
-            if rivets:
-                for d in (0.02, 0.05):
-                    k = d / r[0]
-                    self.rivet(((r[1] + thick * 2) * math.cos(k), (r[1] + thick * 2) * math.sin(k), z), (math.cos(k), math.sin(k), 0), 0.006, rivets)
+            self.lathe(prof, mat, segs, crease=70)
 
     def disc_boards(self, r, count, t, mat, loc=(0, 0, 0), rot=(0, 0, 0), gap=0.0015, bow=0.0, missing=()):
         """Round lid or bottom made of parallel boards, with the grain along local Y."""
+        count = max(3, round(count * 0.7))
         cuts = np.linspace(-r, r, count + 1)
         with self.at(loc, rot):
             for i in range(count):
@@ -395,20 +409,21 @@ class Model:
         self.grid(p, np.stack([n, n], 1), t, mat)
 
     def grapes(self, inside, count, mat, r=0.0085, leaves=0):
-        """Loose top layer of bunches. inside(rng) returns a point on the heap."""
+        """Top layer of big round berries. inside(rng) returns a point on the heap."""
+        r, count = r * 2.1, count // 4
         for _ in range(count):
             x, y, z = inside(self.rng)
             q = r * self.rng.uniform(0.82, 1.12)
-            self.ball(q, (x, y, z), mat, 6, 5, self.rng.uniform(1.0, 1.15), rot=(self.rng.uniform(0, 90), 0, self.rng.uniform(0, 360)))
+            self.ball(q, (x, y, z), mat, 9, 6, self.rng.uniform(0.95, 1.08), rot=(self.rng.uniform(0, 90), 0, self.rng.uniform(0, 360)))
         for _ in range(leaves):
             x, y, z = inside(self.rng)
-            self.leaf((x, y, z + r * 1.4), self.rng.uniform(0.045, 0.08), "Leaf")
+            self.leaf((x, y, z + r * 1.4), self.rng.uniform(0.09, 0.13), "Leaf")
 
     def leaf(self, loc, size, mat):
         pts = [(0, -0.5), (0.22, -0.62), (0.55, -0.42), (0.42, -0.15), (0.62, 0.12), (0.34, 0.2), (0.2, 0.36), (0, 0.66)]
         poly = pts + [(-x, y) for x, y in reversed(pts[1:-1])]
         rot = (self.rng.uniform(-25, 25), self.rng.uniform(-25, 25), self.rng.uniform(0, 360))
-        self.extrude([(x * size, y * size) for x, y in poly], 0.0012, mat, 0.0003, loc, rot)
+        self.extrude([(x * size, y * size) for x, y in poly], 0.006, mat, 0.001, loc, rot)
 
     # ---- result ----------------------------------------------------------
     def arrays(self):
