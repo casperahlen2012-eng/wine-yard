@@ -24,6 +24,7 @@ void AWYEquipment::BeginPlay()
 	if (!Game) return;
 	Game->OnLoaded.AddUObject(this, &AWYEquipment::Forget);
 	Forget();
+	if (!bHasRoom) SetRoom(FTransform(UWYGame::RoomOrigin()));
 }
 
 void AWYEquipment::SetRoom(const FTransform& Origin)

@@ -21,8 +21,6 @@ int main()
 	{
 		for (Upgrade u : {Upgrade::Press, Upgrade::Bottling, Upgrade::Tools, Upgrade::Tanks, Upgrade::Barrels})
 			sim.upgrades[(size_t)u] = std::min(level, info(u).maxLevel);
-		sim.buildings[(size_t)Building::TankHall] = level >= 2;
-		sim.buildings[(size_t)Building::BarrelCellar] = 1;
 		GrapeLot red, white;
 		red.kg = 260; white.kg = 900; white.variety = Variety::Chardonnay;
 		sim.grapes = {red, white};
@@ -33,10 +31,10 @@ int main()
 		snprintf(name, sizeof name, "level%d", level);
 		print(sim, name);
 	}
-	Job job;
-	job.task = Task::Press; job.worker = 0; job.progress = 0.4f;
-	sim.jobs.push_back(job);
-	sim.workers[0].working = true;
+	Work work;
+	work.act = Act::Press; work.worker = 0; work.progress = 0.4f;
+	sim.crew.jobs.push_back(work);
+	sim.crew.people[0].working = true;
 	assert(wineryProgress(sim, Task::Press) == 0.4f && wineryProgress(sim, Task::Bottle) < 0);
 	return 0;
 }

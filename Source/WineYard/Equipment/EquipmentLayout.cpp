@@ -96,9 +96,12 @@ std::vector<Machine> equipmentLayout(const Sim& sim)
 
 float wineryProgress(const Sim& sim, Task task)
 {
-	for (const Job& job : sim.jobs)
-		if (job.task == task && job.worker >= 0 && job.worker < (int)sim.workers.size() && sim.workers[(size_t)job.worker].working)
-			return std::min(std::max(job.progress, 0.f), 1.f);
+	for (const Work& work : sim.crew.jobs)
+	{
+		if (work.act != (Act)(int)task || work.worker == -1) continue;
+		const bool busy = work.machine || (work.worker >= 0 && work.worker < (int)sim.crew.people.size() && sim.crew.people[(size_t)work.worker].working);
+		if (busy) return std::min(std::max(work.progress, 0.f), 1.f);
+	}
 	return -1;
 }
 }
