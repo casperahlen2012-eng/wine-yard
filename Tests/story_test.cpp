@@ -20,6 +20,7 @@ static void tables()
 	for (size_t i = 0; i < quests().size(); i++)
 	{
 		const QuestInfo& q = quests()[i];
+		EXPECT(q.xp > 0);
 		EXPECT(ids.insert(q.id).second && q.title && q.text && q.done && q.goals[0].text);
 		EXPECT(q.chapter >= 0 && q.chapter < (int)chapters().size());
 		bool before = !q.after;
@@ -89,6 +90,27 @@ static void tutorial(uint32_t seed)
 	for (int i = 0; i < home; i++) finished += t.questDone(i);
 	std::printf("  tutorial %u klaar op dag %d, geld %.0f\n", seed, s.day, s.money);
 	EXPECT(finished == home && s.day < YearDays);
+}
+
+static void calendar()
+{
+	// The almanac has to match the rules: what it promises for a month must be possible then.
+	Sim s(1);
+	auto monthOf = [&](int day) { s.day = day; return Story::month(s); };
+	EXPECT(monthOf(0) == 3 && monthOf(YearDays - 1) == 2 && monthOf(YearDays) == 3);
+	for (Variety v : {Variety::PinotNoir, Variety::Sauvignon, Variety::Chardonnay, Variety::Merlot}) EXPECT(monthOf(info(v).ripeDay) == 9);
+	for (Variety v : {Variety::Syrah, Variety::Cabernet}) EXPECT(monthOf(info(v).ripeDay) == 10);
+	EXPECT(monthOf(Story::AnnounceDay) == 12 && monthOf(Story::CompetitionDay) == 1);
+	const int vine = Sim::plotAt(30, -50);
+	for (int day = 0; day < YearDays; day++)
+	{
+		const int m = monthOf(day);
+		if (m == 12 || m <= 2) EXPECT(s.canOrder(Task::Prune, vine).empty() || s.plots[(size_t)vine].pruned);
+		if (m >= 5 && m <= 11) EXPECT(!s.canOrder(Task::Prune, vine).empty());
+	}
+	int pages = 0;
+	for (auto& l : letters()) pages += l.when.metric == Metric::Month;
+	EXPECT(pages == 12);
 }
 
 static void untouched()
@@ -208,7 +230,7 @@ static void saving()
 
 int main()
 {
-	tables(); untouched(); saving();
+	tables(); calendar(); untouched(); saving();
 	for (uint32_t seed = 1; seed <= 5; seed++) tutorial(seed);
 	for (uint32_t seed = 1; seed <= 3; seed++) { std::printf("spel %u\n", seed); career(seed, 8, true); }
 	for (uint32_t seed = 4; seed <= 9; seed++) career(seed, 5, false);

@@ -21,6 +21,7 @@ static int bottleStock(const Sim& sim) { int n = 0; for (const BottleLot& b : si
 static void giveMoney(Sim& sim, float amount) { sim.money += amount; if (amount > 0) sim.earned += amount; }
 static void addReputation(Sim& sim, float amount) { sim.reputation = std::fmin(100.f, std::fmax(0.f, sim.reputation + amount)); }
 static bool isGrowing(const Sim& sim) { return sim.dayOfYear() >= 2 && sim.dayOfYear() < 36; }
+static int harvestMonth(Variety v) { return (info(v).ripeDay * 12 / YearDays + 2) % 12 + 1; }
 static bool isRipe(const Plot& p) { return p.planted() && !p.harvested && p.ripeness >= 1 && p.maturity > 0.12f; }
 
 Story::Story(uint32_t seed)
@@ -107,6 +108,7 @@ float Story::value(const Sim& sim, const Condition& c) const
 	case Metric::Day: return (float)sim.day;
 	case Metric::Year: return (float)sim.year();
 	case Metric::Season: return (float)sim.season();
+	case Metric::Month: return month(sim) == c.param ? 1.f : 0.f;
 	case Metric::Money: return sim.money;
 	case Metric::MoneyBelow: return sim.money < c.target ? c.target : 0.f;
 	case Metric::Earned: return sim.earned;
@@ -268,7 +270,7 @@ QuestCard Story::questCard(const Sim& sim, int quest) const
 {
 	const QuestInfo& q = quests()[(size_t)quest];
 	QuestCard card;
-	card.title = fill(q.title); card.text = fill(q.text); card.reward = q.money;
+	card.title = fill(q.title); card.text = fill(q.text); card.reward = q.money; card.xp = q.xp;
 	card.from = info(q.from).name; card.chapter = chapters()[(size_t)q.chapter].title;
 	for (const Objective& o : q.goals)
 	{
@@ -306,7 +308,7 @@ void Story::skipTutorial(Sim& sim)
 			done[i] = opened[i] = 1;
 			if (quests()[i].event) due.push_back({quests()[i].event, sim.day + 1});
 		}
-	for (size_t i = 0; i < letters().size(); i++) if (letters()[i].kind == MailKind::Tip && std::strcmp(letters()[i].id, "tip_wedstrijd") != 0) sent[i] = 1;
+	for (size_t i = 0; i < letters().size(); i++) if (std::strncmp(letters()[i].id, "tip_", 4) == 0 && std::strcmp(letters()[i].id, "tip_wedstrijd") != 0) sent[i] = 1;
 }
 
 Hint Story::hint(const Sim& sim) const
@@ -337,9 +339,9 @@ Hint Story::hint(const Sim& sim) const
 		return p >= 0 ? busy(p, "Klik op dit verwilderde veld en kies Ruimen.") : Hint{"Koop een tile om nieuwe grond te krijgen.", Focus::Land, -1}; };
 	auto harvest = [&]() -> Hint {
 		const int p = best([](const Plot& q, int) { return q.planted() && !q.harvested ? q.ripeness * (q.maturity > 0.12f ? 1.f : 0.1f) + 0.001f : 0.f; });
-		if (p < 0 || sim.dayOfYear() < 14) return {"De druiven groeien vanaf de zomer. Houd de velden tot die tijd vochtig en vrij van onkruid.", Focus::Plot, p};
+		if (p < 0 || sim.dayOfYear() < 14) return {std::string("Het is ") + monthName(month(sim)) + ". De druiven zijn pas in september of oktober rijp. Houd de velden tot die tijd vochtig en vrij van onkruid.", Focus::Plot, p};
 		const Plot& q = sim.plots[(size_t)p];
-		return isRipe(q) ? busy(p, "Deze druiven zijn rijp. Klik op het veld en kies Oogsten.") : Hint{"De druiven zijn voor " + whole(std::fmin(q.ripeness, 1.f) * 100.f) + "% rijp. Nog even wachten.", Focus::Plot, p}; };
+		return isRipe(q) ? busy(p, "Deze druiven zijn rijp. Klik op het veld en kies Oogsten.") : Hint{"De druiven zijn voor " + whole(std::fmin(q.ripeness, 1.f) * 100.f) + "% rijp. Wacht tot ze in " + monthName(harvestMonth(q.variety)) + " op hun best zijn.", Focus::Plot, p}; };
 
 	switch (goal->when.metric)
 	{
@@ -356,7 +358,7 @@ Hint Story::hint(const Sim& sim) const
 	{
 		const int p = best([&](const Plot& q, int i) { return q.state == PlotState::Tilled ? nearness(i) : 0.f; });
 		if (p < 0) return ground();
-		if (sim.season() == 3) return {"De grond is te koud om te planten. In de lente kan het weer.", Focus::None, -1};
+		if (sim.season() == 3) return {"De grond is te koud om te planten. Vanaf maart kan het weer.", Focus::None, -1};
 		if (sim.money < sim.seedPrice(Variety::Merlot, false) && !sim.jobForPlot(p)) return {"Je hebt te weinig geld voor zaad. Verkoop flessen op de markt.", Focus::Market, -1};
 		return busy(p, "Klik op het geploegde veld en kies Planten. Zaad is goedkoop, een stek geeft eerder druiven.");
 	}
@@ -373,22 +375,22 @@ Hint Story::hint(const Sim& sim) const
 	}
 	case Metric::Harvests: return harvest();
 	case Metric::Pressed:
-		if (!sim.grapes.empty()) return {"Open de kelder en laat je druiven persen.", Focus::Cellar, -1};
+		if (!sim.grapes.empty()) return {"Klik op het huis om naar binnen te gaan, en laat je druiven persen.", Focus::Cellar, -1};
 		return harvest();
 	case Metric::Bottled:
 		if (sim.money < 1 && !sim.wines.empty()) return {"Je hebt geld nodig voor flessen en kurken. Verkoop iets op de markt of leen een klein bedrag bij de bank.", Focus::Market, -1};
-		for (const WineLot& w : sim.wines) if (!w.fermenting) return {"De wijn is klaar met gisten. Open de kelder en kies Bottelen.", Focus::Cellar, -1};
+		for (const WineLot& w : sim.wines) if (!w.fermenting) return {"De wijn is klaar met gisten. Klik op het huis en kies Bottelen.", Focus::Cellar, -1};
 		if (!sim.wines.empty()) return {"De wijn gist nog ongeveer " + whole(std::fmax(1.f, 5.f - sim.wines[0].days)) + " dagen.", Focus::Cellar, -1};
-		if (!sim.grapes.empty()) return {"Open de kelder en laat je druiven persen.", Focus::Cellar, -1};
+		if (!sim.grapes.empty()) return {"Klik op het huis om naar binnen te gaan, en laat je druiven persen.", Focus::Cellar, -1};
 		return harvest();
 	case Metric::ContractsDone:
 		for (const Contract& c : sim.contracts) if (c.accepted) return {"Je hebt een bestelling aangenomen van " + c.client + ". Lever binnen " + whole((float)c.daysLeft) + " dagen.", Focus::Orders, -1};
 		return {"Bekijk de bestellingen en neem er een aan die bij je wijn past.", Focus::Orders, -1};
 	case Metric::WinterPruned:
-		if (sim.dayOfYear() < 39) return {"Snoeien kan zodra de winter begonnen is.", Focus::None, -1};
+		if (sim.dayOfYear() < 39) return {"Snoeien kan vanaf december, als de stokken slapen.", Focus::None, -1};
 		return busy(best([&](const Plot& q, int i) { return q.planted() && !q.pruned ? nearness(i) : 0.f; }), "Klik op een kaal veld en kies Snoeien.");
 	case Metric::Entered:
-		if (!competitionOpen(sim)) return {"De inschrijving voor de wedstrijd opent aan het begin van de winter. Bewaar drie flessen van je beste wijn.", Focus::Cellar, -1};
+		if (!competitionOpen(sim)) return {"De inschrijving voor de wedstrijd opent in december. Bewaar drie flessen van je beste wijn.", Focus::Cellar, -1};
 		break;
 	default: break;
 	}
@@ -587,6 +589,12 @@ void Story::runCompetition(Sim& sim)
 }
 
 // ---------------------------------------------------------------- events
+
+const char* Story::monthName(int m)
+{
+	static const char* names[] = {"januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"};
+	return names[(m + 11) % 12];
+}
 
 void Story::befriend(Person p, int amount) { int& f = friends[(size_t)p]; f = std::min(100, std::max(0, f + amount)); }
 

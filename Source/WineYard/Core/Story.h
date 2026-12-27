@@ -13,7 +13,7 @@ enum class Person : uint8_t { Mamie, Bernard, Fournier, Theo, Colette, Josiane, 
 /// Everything a quest, letter, event or achievement can wait for. `param` is a Variety, Building, Upgrade or Person where noted.
 enum class Metric : uint8_t
 {
-	Always, Day, Year, Season, Money, MoneyBelow, Earned, Reputation, NoLoan, LoanShare,
+	Always, Day, Year, Season, Month /*1..12*/, Money, MoneyBelow, Earned, Reputation, NoLoan, LoanShare,
 	BottlesSold, BottlesInStock, Harvests, Pressed, Bottled, BestQuality, MamieQuality, ContractsDone, LoyalClients, ClientsServed, Visitors,
 	Workers, Tiles, Buildings, HasBuilding /*Building*/, Level /*Upgrade*/,
 	WeededPlots, OpenedPlots, Planted, NewVines, HealthyPlots, WinterPruned, UnprunedInWinter, Varieties, MamiePlots, FullyGrown,
@@ -37,7 +37,7 @@ struct QuestInfo
 {
 	const char* id; int chapter; const char* after;    // after: id of the quest that must be done first, or null
 	Person from; const char* title; const char* text; const char* done;
-	Objective goals[3]; float money; float reputation;
+	Objective goals[3]; float money; float reputation; float xp;
 	const char* event;                                 // story event that follows when the quest is done, or null
 };
 struct LetterInfo { const char* id; MailKind kind; Person from; const char* title; const char* text; Condition when; };
@@ -73,7 +73,7 @@ struct Hint { std::string text; Focus focus = Focus::None; int plot = -1; };
 struct Standing { std::string estate, wine; float score = 0; bool own = false; };
 struct CompetitionResult { int year = 0; int place = 0; int medal = 0; float prize = 0; std::string jury; std::vector<Standing> ranking; };  // medal: 0 none, 1 bronze, 2 silver, 3 gold
 struct Step { std::string text; float progress = 0; bool done = false; };
-struct QuestCard { std::string title, text, from, chapter; std::vector<Step> steps; float progress = 0, reward = 0; };   // progress is 0..1
+struct QuestCard { std::string title, text, from, chapter; std::vector<Step> steps; float progress = 0, reward = 0, xp = 0; };   // progress is 0..1
 struct AchievementCard { std::string title, text; float progress = 0; bool done = false; };
 struct YearReport { int year = 0; float earned = 0, bestQuality = 0; int bottlesSold = 0, contracts = 0, visitors = 0; };
 
@@ -101,6 +101,8 @@ public:
 	QuestCard questCard(const Sim& sim, int quest) const;
 	std::vector<AchievementCard> achievementCards(const Sim& sim) const;   // hidden ones stay a mystery until they are done
 	bool questDone(int quest) const { return done[(size_t)quest] != 0; }
+	static int month(const Sim& sim) { return (sim.dayOfYear() * 12 / YearDays + 2) % 12 + 1; }   // the year starts on 1 March
+	static const char* monthName(int month);
 	int chapter() const;                           // chapter of the main quest
 	float value(const Sim& sim, const Condition& c) const;
 	bool met(const Sim& sim, const Condition& c) const { return value(sim, c) >= c.target; }
