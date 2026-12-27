@@ -21,7 +21,6 @@ constexpr int VinesPerPlot = RowsPerPlot * VinesPerRow;
 constexpr int SeasonDays = 12;
 constexpr int YearDays = SeasonDays * 4;
 constexpr float DaySeconds = 40.f;                 // real seconds per day at speed 1
-constexpr int Machine = -2;                        // Job.worker of work that needs nobody
 
 enum class Variety : uint8_t { Merlot, PinotNoir, Cabernet, Syrah, Chardonnay, Sauvignon, Mamie, Count };
 enum class Soil : uint8_t { Clay, Limestone, Gravel, Count };
@@ -29,7 +28,7 @@ enum class PlotState : uint8_t { Overgrown, Cleared, Tilled, Planted, Blocked };
 enum class Task : uint8_t { Clear, Till, Plant, Water, Fertilize, Weed, Prune, Spray, Harvest, Uproot, Press, Bottle, Count };
 enum class Weather : uint8_t { Sunny, Cloudy, Rain, Storm, Frost, Heat, Snow };
 enum class Building : uint8_t { TankHall, BarrelCellar, WorkerHouse, WaterTower, TastingRoom, Nursery, Bees, Sheep, WeatherStation, FrostGuard, Solar, Count };
-enum class Upgrade : uint8_t { Tools, Tractor, Press, Bottling, House, Tanks, Barrels, Foreman, Irrigation, Count };
+enum class Upgrade : uint8_t { Tools, Tractor, Press, Bottling, House, Tanks, Barrels, Foreman, Count };
 enum class Tone : uint8_t { Info, Good, Bad, Letter };
 
 struct VarietyInfo { const char* name; bool red; float seedCost; float cuttingCost; float price; float yieldKg; int ripeDay; Soil soil; float resist; float ageCap; const char* blurb; };
@@ -62,7 +61,6 @@ struct Plot
 struct Worker
 {
 	std::string name;
-	int id = 0;                                    // stays the same while others come and go; the player is 0
 	float skill = 1, wage = 0;
 	int look = 0;
 	Task specialty = Task::Harvest;
@@ -71,23 +69,7 @@ struct Worker
 	int job = -1;                                  // id of the job in hand
 	bool working = false, moving = false;
 	std::vector<float> path;                       // x, y pairs still to walk
-	float practice[(int)Task::Count] = {};         // 0..1 for each task, grows by doing it
-	float mood = 0.6f;                             // 0..1; a happy worker is faster, a miserable one leaves
-	uint32_t barred = 0;                           // one bit for each task the player does not want this worker to do
-	float asks = 0;                                // the wage this worker asks for, 0 when content
-	int askedDays = 0, daysHere = 0, restDays = 0; // restDays: days until the next training is possible
-	int vehicle = -1;                              // index in Sim.vehicles, from the moment it is claimed
-	bool riding = false, carrying = false;         // carrying: a full crate on the way to the barn
-	int lane = 0, side = -1;                       // where the work in a plot starts
-	float workTime = 0;                            // seconds spent on the job in hand
-	bool stooping = false;                         // working: standing at a vine or patch, not walking on
 };
-
-struct Vehicle { float x = 0, y = 0, heading = 0; bool taken = false, driverless = false; };
-
-/// Where somebody is while working a plot: metres from its centre. Used by the rules, so the screen can simply follow.
-struct WorkPose { float x = 0, y = 0, heading = 0; bool still = false; };
-WorkPose workPose(Task t, bool tractor, bool vines, int lane, int side, float seconds, float pace);
 
 struct Job
 {
@@ -119,7 +101,7 @@ struct Contract
 struct Note { Tone tone = Tone::Info; std::string title, text; float x = 0, y = 0; bool located = false; };
 struct Goal { const char* title; const char* text; float reward; };
 
-struct AutoRules { bool water = false, weed = false, prune = false, spray = false, fertilize = false, harvest = false, winery = false, bottle = false; };
+struct AutoRules { bool water = false, weed = false, prune = false, spray = false, fertilize = false, harvest = false, winery = false; };
 
 class Sim
 {
@@ -139,9 +121,6 @@ public:
 	std::string upgrade(Upgrade u);
 	std::string hire(int candidate);
 	std::string fire(int worker);
-	std::string raise(int worker);                 // pays what was asked, or 10% more
-	std::string train(int worker, Task t);
-	std::string allowTask(int worker, Task t, bool allowed);
 	std::string sellBottles(int lot, int count);
 	std::string sellGrapes(int lot);
 	std::string acceptContract(int id);
@@ -180,11 +159,6 @@ public:
 	float barrelUsed() const;
 	int workerLimit() const;
 	bool usesTractor(Task t) const;
-	float fairWage(const Worker& w) const;
-	float trainingCost(const Worker& w, Task t) const;
-	/// The way over the lanes, around buildings and never through the vines. Pairs of x, y; ends at the target.
-	std::vector<float> findPath(float x, float y, float tx, float ty, bool other = false) const;
-	bool open(float x, float y) const;             // free ground for a shortcut
 	const Job* jobForPlot(int plot) const;
 	const Job* jobById(int id) const;
 	const Goal* goal() const;
@@ -203,9 +177,6 @@ public:
 	std::vector<uint8_t> tiles;
 	std::vector<Worker> workers;
 	std::vector<Worker> candidates;
-	std::vector<Vehicle> vehicles;                 // working tractors
-	Worker robot;                                  // drives the self-driving tractor; not in workers
-	std::vector<int> sprinkled;                    // plots the sprinklers watered this morning
 	std::vector<Job> jobs;
 	std::vector<GrapeLot> grapes;
 	std::vector<WineLot> wines;
@@ -243,15 +214,6 @@ private:
 	void runWinery();
 	void checkGoals();
 	void assignJobs();
-	void assign(Worker& w, int index);
-	void start(Worker& w, Job& job, int index);
-	void enterPlot(Worker& w, const Job& job);
-	void letGo(Worker& w);
-	void step(Worker& w, int index, float dt);
-	void runMachines(float dt);
-	void parkVehicles();
-	void irrigate();
-	void crewDay();
 	void moveWorker(Worker& w, float seconds);
 	void route(Worker& w, float tx, float ty);
 	bool walkable(float x, float y) const;

@@ -34,7 +34,6 @@ static const UpgradeInfo Upgrades[] = {
 	{"Extra tanks", 4, {900, 1900, 4200, 9000}, {"Oma's open kuip", "Tweede kuip", "+2.500 liter", "+6.000 liter", "+14.000 liter"}, "Meer liters tegelijk laten gisten."},
 	{"Extra vaten", 4, {1300, 2800, 6000, 13000}, {"Twee oude vaten", "+6 vaten", "+14 vaten", "+30 vaten", "+60 vaten"}, "Meer wijn laten rijpen. Hiervoor heb je de vatenkelder nodig."},
 	{"Bedrijfsleider", 1, {2200}, {"Je regelt alles zelf", "Madame Fournier regelt het"}, "Plant werk vanzelf in. Jij kiest welke klussen automatisch gaan."},
-	{"Irrigatie", 3, {650, 2600, 8500}, {"Met de gieter", "Druppelcomputer", "Sproeiers met vochtsensor", "Slimme irrigatie met voeding"}, "Geeft vanzelf water. Hiervoor heb je de watertoren nodig."},
 };
 static const TaskInfo Tasks[] = {
 	{"Ruimen", 13, 0}, {"Ploegen", 10, 0}, {"Planten", 11, 0}, {"Water geven", 5, 0}, {"Bemesten", 5, 9}, {"Wieden", 7, 0},

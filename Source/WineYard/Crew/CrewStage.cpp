@@ -31,24 +31,24 @@ void CrewStage::reset()
 	seenDay = -1; guestsToday = 0;
 }
 
-void CrewStage::update(const Sim& sim, float real, float speed)
+void CrewStage::update(const Crew& crew, const CrewScene& scene, float real, float speed)
 {
 	const float game = real * speed;
 	clock += game;
-	if (sim.day != seenDay)
+	if (scene.day != seenDay)
 	{
-		seenDay = sim.day;
-		guestsToday = sim.has(Building::TastingRoom) ? 2 + (int)random(0, 2.5f + sim.reputation / 25.f) : 0;
-		if (sim.season() == 3) guestsToday /= 2;
+		seenDay = scene.day;
+		guestsToday = scene.tasting.exists ? 2 + (int)random(0, 2.5f + scene.reputation / 25.f) : 0;
+		if (scene.winter) guestsToday /= 2;
 	}
 	figures.clear();
-	showMachines(sim, real, speed);
-	showWorkers(sim, real, speed);
-	showCrates(sim, game);
-	runVisitors(sim, game);
-	runSheep(sim, game);
-	runYard(sim, game);
-	showJets(sim, speed);
+	showMachines(crew, scene, real, speed);
+	showWorkers(crew, real, speed);
+	showCrates(crew, game);
+	runVisitors(crew, scene, game);
+	runSheep(crew, scene, game);
+	runYard(crew, game);
+	showJets(scene, speed);
 	// Legs keep up with the ground until it would look silly.
 	const float hurry = std::fmin(std::sqrt(std::fmax(speed, 0.f)), 1.8f);
 	for (Figure& f : figures)
@@ -61,79 +61,82 @@ void CrewStage::update(const Sim& sim, float real, float speed)
 
 // ---------------------------------------------------------------- workers
 
-static Clip taskClip(Task t)
+static Clip taskClip(Act t)
 {
 	switch (t)
 	{
-	case Task::Clear: return Clip::Scythe;
-	case Task::Till: case Task::Weed: return Clip::Hoe;
-	case Task::Plant: return Clip::Plant;
-	case Task::Water: return Clip::WaterCan;
-	case Task::Fertilize: return Clip::Scatter;
-	case Task::Prune: return Clip::Prune;
-	case Task::Spray: return Clip::SprayWalk;
-	case Task::Harvest: return Clip::PickGrapes;
-	case Task::Uproot: return Clip::Uproot;
-	case Task::Press: return Clip::CrankPress;
+	case Act::Clear: return Clip::Scythe;
+	case Act::Till: case Act::Weed: return Clip::Hoe;
+	case Act::Plant: return Clip::Plant;
+	case Act::Water: return Clip::WaterCan;
+	case Act::Fertilize: return Clip::Scatter;
+	case Act::Prune: return Clip::Prune;
+	case Act::Spray: return Clip::SprayWalk;
+	case Act::Harvest: return Clip::PickGrapes;
+	case Act::Uproot: return Clip::Uproot;
+	case Act::Press: return Clip::CrankPress;
 	default: return Clip::BottleTable;
 	}
 }
-static Tool taskTool(Task t)
+static HandTool taskTool(Act t)
 {
 	switch (t)
 	{
-	case Task::Clear: return Tool::Scythe;
-	case Task::Till: case Task::Weed: return Tool::Hoe;
-	case Task::Water: return Tool::WateringCan;
-	case Task::Fertilize: return Tool::SeedBag;
-	case Task::Prune: case Task::Harvest: return Tool::Secateurs;
-	case Task::Spray: return Tool::Sprayer;
-	case Task::Uproot: return Tool::Spade;
-	default: return Tool::None;
+	case Act::Clear: return HandTool::Scythe;
+	case Act::Till: case Act::Weed: return HandTool::Hoe;
+	case Act::Water: return HandTool::WateringCan;
+	case Act::Fertilize: return HandTool::SeedBag;
+	case Act::Prune: case Act::Harvest: return HandTool::Secateurs;
+	case Act::Spray: return HandTool::Sprayer;
+	case Act::Uproot: return HandTool::Spade;
+	default: return HandTool::None;
 	}
 }
 
-void CrewStage::showWorkers(const Sim& sim, float real, float speed)
+void CrewStage::showWorkers(const Crew& crew, float real, float speed)
 {
 	std::map<int, Figure> now;
-	for (int i = 0; i < (int)sim.workers.size(); i++)
+	for (int i = 0; i < (int)crew.people.size(); i++)
 	{
-		const Worker& w = sim.workers[i];
+		const Hired& w = crew.people[i];
 		const auto old = people.find(w.id);
 		Figure f = old != people.end() ? old->second : Figure();
-		if (old == people.end() || std::hypot(f.x - w.x, f.y - w.y) > 25.f) { f.x = w.x; f.y = w.y; f.heading = w.heading; }
+		if (old == people.end() || std::hypot(f.x - w.x, f.y - w.y) > 25.f) { f.x = w.x; f.y = w.y; f.heading = w.heading; f.scale = 0.05f; }
 		f.kind = Kind::Worker; f.key = w.id; f.look = w.look; f.worker = i;
 		f.vehicle = w.riding ? w.vehicle : -1;
-		f.tool = Tool::None;
+		f.tool = HandTool::None;
 
 		const float px = f.x, py = f.y;
 		const float k = follow(real, 7.f * std::fmax(speed, 0.f));
 		f.x += (w.x - f.x) * k; f.y += (w.y - f.y) * k;
 		const float moved = real > 0 ? std::hypot(f.x - px, f.y - py) / real : 0;
-		const Job* job = sim.jobById(w.job);
+		const Work* job = crew.find(w.job);
+		// Work in the winery happens indoors: they pop in at the door, and out again.
+		const bool indoors = w.working && job && job->act >= Act::Press;
+		f.scale += ((indoors ? 0.f : 1.f) - f.scale) * follow(real, 9.f * std::fmax(speed, 0.f));
 		float face = w.heading;
 		bool turns = true;
 
 		if (f.vehicle >= 0) f.clip = Clip::Drive;
-		else if (w.working && job && w.stooping) { f.clip = taskClip(job->task); f.tool = taskTool(job->task); }
+		else if (w.working && job && w.still) { f.clip = taskClip(job->act); f.tool = taskTool(job->act); }
 		else if (w.working && job)
 		{
 			// Sowing by hand and spraying go on while walking.
-			const bool steady = job->task == Task::Spray || job->task == Task::Fertilize;
+			const bool steady = job->act == Act::Spray || job->act == Act::Fertilize;
 			f.clip = steady ? Clip::SprayWalk : Clip::Walk;
-			f.tool = taskTool(job->task);
-			if (job->task == Task::Fertilize) f.clip = Clip::Walk;
+			f.tool = taskTool(job->act);
+			if (job->act == Act::Fertilize) f.clip = Clip::Walk;
 		}
 		else if (w.moving)
 		{
 			f.clip = w.carrying ? Clip::WalkCarry : Clip::Run;
-			f.tool = w.carrying ? Tool::Crate : job && !sim.usesTractor(job->task) ? taskTool(job->task) : Tool::None;
+			f.tool = w.carrying ? HandTool::Crate : job && !job->tractor ? taskTool(job->act) : HandTool::None;
 		}
 		else
 		{
 			// Waiting in the courtyard: chat with a neighbour, look around, wipe the forehead.
-			const Worker* mate = nullptr;
-			for (const Worker& o : sim.workers)
+			const Hired* mate = nullptr;
+			for (const Hired& o : crew.people)
 				if (&o != &w && o.job < 0 && !o.moving && !o.riding && std::hypot(o.x - w.x, o.y - w.y) < 2.4f) mate = &o;
 			const int mood = (int)(clock / 5.f + (float)w.id * 2.7f) % 6;
 			f.clip = mood == 1 || mood == 4 ? Clip::IdleLook : mood == 5 ? Clip::WipeSweat : Clip::Idle;
@@ -152,34 +155,34 @@ void CrewStage::showWorkers(const Sim& sim, float real, float speed)
 		const float pace = info(f.clip).speed;
 		if (pace > 0) f.rate = std::fmin(std::fmax(moved / pace, 0.5f), 1.9f);
 		now[w.id] = f;
-		figures.push_back(f);
+		if (f.scale > 0.06f || !indoors) figures.push_back(f);
 	}
 	people.swap(now);
 }
 
 // ---------------------------------------------------------------- tractors
 
-void CrewStage::showMachines(const Sim& sim, float real, float speed)
+void CrewStage::showMachines(const Crew& crew, const CrewScene& scene, float real, float speed)
 {
-	if (machines.size() > sim.vehicles.size()) machines.clear();
-	while (machines.size() < sim.vehicles.size())
+	if (machines.size() > crew.vehicles.size()) machines.clear();
+	while (machines.size() < crew.vehicles.size())
 	{
-		const Vehicle& v = sim.vehicles[machines.size()];
+		const Vehicle& v = crew.vehicles[machines.size()];
 		Machinery m;
 		m.x = v.x; m.y = v.y; m.heading = v.heading;
 		machines.push_back(m);
 	}
 	for (int i = 0; i < (int)machines.size(); i++)
 	{
-		const Vehicle& v = sim.vehicles[i];
+		const Vehicle& v = crew.vehicles[i];
 		Machinery& m = machines[i];
-		m.level = v.driverless ? 3 : std::min(2, std::max(1, sim.level(Upgrade::Tractor)));
-		const Worker* driver = v.driverless ? &sim.robot : nullptr;
-		for (const Worker& w : sim.workers) if (w.riding && w.vehicle == i) driver = &w;
-		const Job* job = driver ? sim.jobById(driver->job) : nullptr;
+		m.level = v.driverless ? 3 : std::min(2, std::max(1, scene.tractorLevel));
+		const Hired* driver = v.driverless ? &crew.robot : nullptr;
+		for (const Hired& w : crew.people) if (w.riding && w.vehicle == i) driver = &w;
+		const Work* job = driver ? crew.find(driver->job) : nullptr;
 		m.working = driver && driver->working;
 		m.running = driver && (job || driver->moving);
-		if (job) m.implement = job->task == Task::Clear ? Implement::Mulcher : job->task == Task::Till ? Implement::Plough : job->task == Task::Spray ? Implement::Sprayer : Implement::Spreader;
+		if (job) m.implement = job->act == Act::Clear ? Implement::Mulcher : job->act == Act::Till ? Implement::Plough : job->act == Act::Spray ? Implement::Sprayer : Implement::Spreader;
 		if (real <= 0 || speed <= 0) { m.speed = m.steer = 0; continue; }
 
 		if (std::hypot(m.x - v.x, m.y - v.y) > 40.f) { m.x = v.x; m.y = v.y; m.heading = v.heading; }
@@ -201,12 +204,12 @@ void CrewStage::showMachines(const Sim& sim, float real, float speed)
 
 // ---------------------------------------------------------------- crates, water and mist
 
-void CrewStage::showCrates(const Sim& sim, float game)
+void CrewStage::showCrates(const Crew& crew, float game)
 {
-	for (const Worker& w : sim.workers)
+	for (const Hired& w : crew.people)
 	{
-		const Job* job = w.working ? sim.jobById(w.job) : nullptr;
-		if (!job || job->task != Task::Harvest || !w.stooping || w.riding) continue;
+		const Work* job = w.working ? crew.find(w.job) : nullptr;
+		if (!job || job->act != Act::Harvest || !w.still || w.riding) continue;
 		// A crate stands beside every second vine that has been picked.
 		bool near = false;
 		for (const Pile& p : piles) near |= p.job == job->id && std::hypot(p.c.x - w.x, p.c.y - w.y) < 3.2f;
@@ -215,13 +218,13 @@ void CrewStage::showCrates(const Sim& sim, float game)
 	crates.clear();
 	for (size_t i = piles.size(); i-- > 0;)
 	{
-		if (!sim.jobById(piles[i].job)) piles[i].left -= game;
+		if (!crew.find(piles[i].job)) piles[i].left -= game;
 		if (piles[i].left <= 0) piles.erase(piles.begin() + (long)i);
 		else crates.push_back(piles[i].c);
 	}
 }
 
-void CrewStage::showJets(const Sim& sim, float speed)
+void CrewStage::showJets(const CrewScene& scene, float speed)
 {
 	jets.clear();
 	if (speed <= 0) return;
@@ -233,15 +236,7 @@ void CrewStage::showJets(const Sim& sim, float speed)
 	}
 	for (const Machinery& m : machines)
 		if (m.working && m.implement == Implement::Sprayer) jets.push_back({Jet::Boom, m.x - 2.4f * std::cos(m.heading), m.y - 2.4f * std::sin(m.heading), m.heading});
-	if (sim.dayPart > 0.02f && sim.dayPart < 0.22f)
-		for (int plot : sim.sprinkled)
-		{
-			Jet j;
-			j.type = Jet::Sprinkler;
-			Sim::plotCentre(plot, j.x, j.y);
-			j.heading = clock * 1.6f + (float)plot;
-			jets.push_back(j);
-		}
+	for (const Spot& s : scene.sprinkled) jets.push_back({Jet::Sprinkler, s.x, s.y, clock * 1.6f + s.x});
 }
 
 // ---------------------------------------------------------------- visitors and animals
@@ -266,188 +261,199 @@ bool CrewStage::walk(Mover& m, float game, float pace, Clip slow, Clip fast)
 	return m.path.empty();
 }
 
-void CrewStage::runVisitors(const Sim& sim, float game)
+void CrewStage::runVisitors(const Crew& crew, const CrewScene& scene, float game)
 {
-	static const float terrace[][2] = {{8.5f, 22.6f}, {10.2f, 22.f}, {12.f, 22.8f}, {14.2f, 22.2f}, {16.2f, 22.8f}, {17.8f, 21.8f}};
-	const BuildingInfo& room = info(Building::TastingRoom);
-	const bool open = sim.has(Building::TastingRoom) && sim.dayPart > 0.3f && sim.dayPart < 0.75f;
-	if (open && guestsToday > 0 && visitors.size() < 6 && random() < game * 0.35f)
+	constexpr float Pace = 1.8f;
+	const Place& room = scene.tasting;
+	if (!room.exists && visitors.empty()) return;
+	auto terrace = [&](int s) { return room.front(s % 2 ? 6.9f : 8.1f, ((float)s - 2.5f) * 1.15f); };
+	const Spot arrive = crew.farthest(room.front(8));
+	if (room.exists && scene.dayPart > 0.3f && scene.dayPart < 0.75f && guestsToday > 0 && visitors.size() < 6 && random() < game * 0.35f)
 	{
-		guestsToday--;
 		Mover m;
 		m.f.kind = Kind::Visitor; m.f.key = nextKey++; m.f.look = (int)random(0, 5.99f);
-		m.f.x = -26; m.f.y = random(-1.2f, 1.2f);
-		// The first free place on the terrace.
-		for (int s = 0; s < 6; s++)
+		m.f.x = arrive.x; m.f.y = arrive.y; m.f.scale = 0.05f;
+		for (int s = 0; s < 6 && m.place < 0; s++)
 		{
 			bool used = false;
-			for (const Mover& o : visitors) used |= o.plot == s && o.step < 2;
-			if (!used) { m.plot = s; break; }
+			for (const Mover& o : visitors) used |= o.place == s && o.step < 2;
+			if (!used) m.place = s;
 		}
-		if (m.plot >= 0) { m.path = sim.findPath(m.f.x, m.f.y, terrace[m.plot][0], terrace[m.plot][1]); visitors.push_back(m); }
+		if (m.place >= 0)
+		{
+			guestsToday--;
+			const Spot t = terrace(m.place);
+			m.path = crew.findPath(m.f.x, m.f.y, t.x, t.y);
+			visitors.push_back(m);
+		}
 	}
 	for (size_t i = visitors.size(); i-- > 0;)
 	{
 		Mover& m = visitors[i];
-		m.f.scale = 1;
+		const bool leaving = m.step == 2 && m.path.size() <= 2;
+		m.f.scale += ((leaving ? 0.f : 1.f) - m.f.scale) * follow(game, leaving ? 1.5f : 6.f);
+		m.f.rate = Pace / info(Clip::Walk).speed;
 		if (m.step == 0)
 		{
-			if (walk(m, game, 1.8f, Clip::Walk, Clip::Walk)) { m.step = 1; m.wait = random(14, 26); }
-			m.f.rate = 1.8f / info(Clip::Walk).speed;
+			if (walk(m, game, Pace, Clip::Walk, Clip::Walk)) { m.step = 1; m.wait = random(14, 26); }
 		}
 		else if (m.step == 1)
 		{
 			m.wait -= game;
 			const int phase = (int)(clock / 4.f + (float)m.f.key * 1.7f) % 3;
 			m.f.clip = phase == 0 ? Clip::Talk : phase == 1 ? Clip::TasteWine : Clip::Idle;
-			const float by = turnBy(m.f.heading, std::atan2(room.y - 12.f - m.f.y, room.x - m.f.x));
-			m.f.heading += by * follow(game, 3.f);
-			if (m.wait <= 0 || !sim.has(Building::TastingRoom)) { m.step = 2; m.path = sim.findPath(m.f.x, m.f.y, -26, random(-1.2f, 1.2f)); }
+			// Neighbours look at each other a little, everybody else at the view.
+			m.f.heading += turnBy(m.f.heading, room.facing() + (m.place % 2 ? 0.7f : -0.7f)) * follow(game, 3.f);
+			if (m.wait <= 0 || !room.exists) { m.step = 2; m.path = crew.findPath(m.f.x, m.f.y, arrive.x, arrive.y); }
 		}
-		else
-		{
-			const bool gone = walk(m, game, 1.8f, Clip::Walk, Clip::Walk);
-			m.f.rate = 1.8f / info(Clip::Walk).speed;
-			if (gone) { visitors.erase(visitors.begin() + (long)i); continue; }
-		}
+		else if (walk(m, game, Pace, Clip::Walk, Clip::Walk)) { visitors.erase(visitors.begin() + (long)i); continue; }
 		figures.push_back(m.f);
 	}
 }
 
-void CrewStage::runSheep(const Sim& sim, float game)
+void CrewStage::runSheep(const Crew& crew, const CrewScene& scene, float game)
 {
-	const BuildingInfo& pen = info(Building::Sheep);
-	if (!sim.has(Building::Sheep)) { sheep.clear(); return; }
-	auto grazes = [&](int i) { return i >= 0 && sim.plotOwned(i) && sim.plots[i].planted(); };
+	const Place& pen = scene.pen;
+	if (!pen.exists) { sheep.clear(); return; }
 	if (sheep.empty())
-		for (int i = 0; i < 7; i++)
+		for (int i = 0; i < 5; i++)
 		{
 			Mover m;
-			m.f.kind = i < 5 ? Kind::Sheep : Kind::Lamb;
+			m.f.kind = i < 3 ? Kind::Sheep : Kind::Lamb;
 			m.f.key = nextKey++; m.f.look = i;
 			m.f.scale = random(0.93f, 1.07f);
-			m.f.x = pen.x - pen.halfX - 2.f - random(0, 3); m.f.y = pen.y + random(-3, 3);
-			m.f.heading = random(-3, 3);
+			const Spot s = pen.front(7.f + (float)(i % 2), ((float)i - 2.f) * 1.2f);
+			m.f.x = s.x; m.f.y = s.y; m.f.heading = random(-3, 3);
 			m.wait = random(1, 6);
 			sheep.push_back(m);
 		}
-	// The herd moves on every other day: the weediest field close by, one without people at work.
-	const int turn = sim.day / 2;
-	int field = sheep[0].plot;
-	if (sheep[0].step != turn || !grazes(field))
+	// The herd moves on every other day: a weedy field close by without people at work.
+	const int turn = scene.day / 2;
+	auto known = [&](int key) { for (const CrewScene::Field& f : scene.fields) if (f.q * 1000 + f.r == key) return true; return false; };
+	int field = sheep[0].place;
+	if (sheep[0].step != turn || !known(field))
 	{
-		field = -1;
+		int next = -1;
 		float best = -1e9f;
-		for (int i = 0; i < (int)sim.plots.size(); i++)
+		for (const CrewScene::Field& f : scene.fields)
 		{
-			if (!grazes(i) || sim.jobForPlot(i)) continue;
-			float x, y;
-			Sim::plotCentre(i, x, y);
-			const float score = sim.plots[i].weeds * 60.f - std::hypot(x - sheep[0].f.x, y - sheep[0].f.y) - (i == sheep[0].plot ? 40.f : 0.f);
-			if (score > best) { best = score; field = i; }
+			if (crew.workOn(f.q, f.r)) continue;
+			const Spot c = hex::centre(f.q, f.r);
+			const int key = f.q * 1000 + f.r;
+			const float score = f.weeds * 60.f - std::hypot(c.x - sheep[0].f.x, c.y - sheep[0].f.y) - (key == field ? 40.f : 0.f);
+			if (score > best) { best = score; next = key; }
 		}
+		field = next;
 		sheep[0].step = turn;
 	}
+	const int q = (int)std::floor((float)field / 1000.f + 0.5f), r = field - q * 1000;
+	const Spot c = hex::centre(q, r);
 	for (int i = 0; i < (int)sheep.size(); i++)
 	{
 		Mover& m = sheep[i];
-		const float gap = 2.f * PlotInner / (float)RowsPerPlot;
-		if (m.plot != field)
+		const bool moved = m.place != field;
+		if (moved)
 		{
-			m.plot = field;
-			if (field >= 0)
+			m.place = field;
+			m.path.clear();
+			if (field != -1)
 			{
-				float cx, cy;
-				Sim::plotCentre(field, cx, cy);
-				const float lane = cy + (float)(i - 3) * gap, side = m.f.x < cx ? -1.f : 1.f;
-				m.path = sim.findPath(m.f.x, m.f.y, cx + side * (PlotInner + 1.2f), lane);
-				m.path.push_back(cx + side * random(1, PlotInner)); m.path.push_back(lane);
+				const float y = ((float)i - 2.f) * 2.6f, side = m.f.x < c.x ? -1.f : 1.f;
+				const float end = hex::Radius - std::fabs(y) / 1.7320508f - 1.1f;
+				m.path = crew.findPath(m.f.x, m.f.y, c.x + side * end, c.y + y);
+				m.path.push_back(c.x + side * random(0.5f, 6)); m.path.push_back(c.y + y);
 			}
 		}
 		if (!m.path.empty())
 		{
-			const float dx = m.path[m.path.size() - 2] - m.f.x, dy = m.path.back() - m.f.y;
-			const float pace = std::hypot(dx, dy) > 14.f ? 2.6f + 0.15f * (float)(i % 3) : 0.7f;
+			const float far = std::hypot(m.path[m.path.size() - 2] - m.f.x, m.path.back() - m.f.y);
+			const float pace = m.path.size() > 2 || far > 8.f ? 2.4f + 0.12f * (float)(i % 3) : 0.7f;
 			walk(m, game, pace, Clip::Walk, Clip::Run);
-			m.f.rate = std::fmin(1.5f, pace / (pace > 2.f ? 2.2f : 0.7f));
+			m.f.rate = pace / (pace > 2.f ? 2.2f : 0.7f);
 			m.wait = random(4, 12);
 		}
 		else
 		{
 			m.wait -= game;
 			m.f.clip = (m.f.key + (int)(clock / 15.f)) % 5 == 0 ? Clip::Rest : Clip::Graze;
-			if (m.wait <= 0 && field >= 0 && m.f.clip != Clip::Rest)
-			{
-				// A few steps along the row.
-				float cx, cy;
-				Sim::plotCentre(field, cx, cy);
-				const float x = std::fmin(cx + PlotInner, std::fmax(cx - PlotInner, m.f.x + random(-3, 3)));
-				m.path = {x, m.f.y};
-			}
+			if (m.wait <= 0 && field != -1 && m.f.clip != Clip::Rest)      // a few steps along the row
+				m.path = {std::fmin(c.x + 6.5f, std::fmax(c.x - 6.5f, m.f.x + random(-3, 3))), m.f.y};
 		}
 		figures.push_back(m.f);
 	}
 }
 
-void CrewStage::placeYard()
+// Hens, the cat and the dog live around the house, in a ring that keeps clear of its walls.
+static Spot around(const Place& home, float angle, float radius)
 {
-	auto add = [&](Kind k, int look, float x, float y)
-	{
-		Mover m;
-		m.f.kind = k; m.f.look = look; m.f.key = nextKey++; m.f.x = x; m.f.y = y; m.f.heading = random(-3, 3); m.wait = random(0, 5);
-		yard.push_back(m);
-	};
-	add(Kind::Dog, 0, 50, -5);
-	add(Kind::Cat, 0, 52.5f, 6);
-	add(Kind::Rooster, 0, 22, -19);
-	for (int i = 0; i < 6; i++) add(Kind::Hen, i, 22 + random(-4, 4), -19 + random(-4, 4));
+	const Spot c = hex::centre(home.q, home.r);
+	const float a = home.facing() + angle;
+	return {c.x + std::cos(a) * radius, c.y + std::sin(a) * radius};
 }
 
-void CrewStage::runYard(const Sim& sim, float game)
+void CrewStage::placeYard(const Place& home)
 {
-	if (yard.empty()) placeYard();
-	const Worker& me = sim.workers[0];
+	auto add = [&](Kind k, int look, float angle)
+	{
+		Mover m;
+		const Spot s = around(home, angle, 7.6f);
+		m.f.kind = k; m.f.look = look; m.f.key = nextKey++; m.f.x = s.x; m.f.y = s.y; m.f.heading = random(-3, 3);
+		m.angle = angle; m.wait = random(0, 5);
+		yard.push_back(m);
+	};
+	add(Kind::Dog, 0, 0.55f);
+	add(Kind::Cat, 0, -0.6f);
+	add(Kind::Rooster, 0, 1.5f);
+	for (int i = 0; i < 4; i++) add(Kind::Hen, i, 1.1f + 0.35f * (float)i);
+}
+
+void CrewStage::runYard(const Crew& crew, float game)
+{
+	if (!crew.home.exists) { yard.clear(); return; }
+	if (yard.empty()) placeYard(crew.home);
+	const Hired& me = crew.people[0];
 	for (Mover& m : yard)
 	{
 		const bool dog = m.f.kind == Kind::Dog, cat = m.f.kind == Kind::Cat;
-		if (dog)
+		m.wait -= game;
+		if (dog && m.wait <= 0)
 		{
-			// The dog stays with the player, except on a tractor and inside the vines.
-			const float d = std::hypot(me.x - m.f.x, me.y - m.f.y);
-			m.wait -= game;
-			if (m.wait <= 0 && d > 7.f && !me.riding)
+			m.wait = 1.2f;
+			// The dog stays with the player, and waits at the gate of a field.
+			int q, r;
+			hex::at(me.x, me.y, q, r);
+			Spot to{me.x, me.y};
+			if (q == crew.home.q && r == crew.home.r && hex::depth(me.x, me.y) > 0.7f) to = around(crew.home, 0.55f, 7.6f);
+			else if (hex::depth(me.x, me.y) > 0.7f)
 			{
-				float x = me.x, y = me.y;
-				if (!sim.open(x, y))
+				float best = 1e9f;
+				for (int i = 0; i < 6; i++)
 				{
-					float cx, cy;
-					Sim::plotCentre(Sim::plotAt(x, y), cx, cy);
-					x = cx + (x < cx ? -1.f : 1.f) * (PlotInner + 1.5f);
+					const Spot g = hex::gate(q, r, i);
+					const float d = std::hypot(g.x - me.x, g.y - me.y);
+					if (d < best) { best = d; to = g; }
 				}
-				else x -= 1.6f;
-				if (std::hypot(x - m.f.x, y - m.f.y) > 3.f && sim.open(x, y)) m.path = sim.findPath(m.f.x, m.f.y, x, y);
-				m.wait = 1.5f;
 			}
+			if (!me.riding && std::hypot(to.x - m.f.x, to.y - m.f.y) > 2.5f) m.path = crew.findPath(m.f.x, m.f.y, to.x, to.y);
+		}
+		else if (!dog && m.path.empty() && m.wait <= 0)
+		{
+			// A little way around the ring. Hens keep to the side of the house, the cat to the front.
+			const float lo = cat ? -1.1f : 0.95f, hi = cat ? -0.3f : 2.4f;
+			m.angle = std::fmin(hi, std::fmax(lo, m.angle + random(-0.4f, 0.4f)));
+			const Spot s = around(crew.home, m.angle, random(7.f, 8.6f));
+			m.path = {s.x, s.y};
 		}
 		if (!m.path.empty())
 		{
-			const float pace = dog ? 4.2f : cat ? 0.8f : 0.45f;
-			walk(m, game, pace, Clip::Walk, Clip::Run);
+			walk(m, game, dog ? 4.2f : cat ? 0.8f : 0.45f, Clip::Walk, Clip::Run);
 			m.f.rate = 1;
-			if (m.path.empty()) { if (!dog) m.wait = random(3, cat ? 30.f : 9.f); m.step = 0; }
+			if (m.path.empty() && !dog) m.wait = random(3, cat ? 30.f : 9.f);
 		}
 		else
 		{
-			if (!dog) m.wait -= game;
 			const int phase = (m.f.key * 3 + (int)(clock / 6.f)) % 4;
 			m.f.clip = cat || dog ? (phase == 0 ? Clip::Idle : Clip::Rest) : phase == 3 ? Clip::Idle : Clip::Graze;
-			if (m.wait <= 0 && !dog)
-			{
-				const float hx = cat ? 48.f : 22.f, hy = cat ? 4.f : -19.f, r = cat ? 6.f : 4.5f;
-				const float x = hx + random(-r, r), y = hy + random(-r, r);
-				if (sim.open(x, y)) m.path = sim.findPath(m.f.x, m.f.y, x, y);
-				m.wait = 2;
-			}
 		}
 		figures.push_back(m.f);
 	}

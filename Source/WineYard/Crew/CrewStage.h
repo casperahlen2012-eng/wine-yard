@@ -1,8 +1,8 @@
 // Decides how everybody who moves on the estate looks at this moment: which clip, which tool, how fast.
 // Plain C++ like the rules, so Tests/run_crew.sh can check it. AWYCrew shows the result in Unreal.
-// The rules own where workers and tractors are. Visitors and animals live only here.
+// Crew owns where workers and tractors are. Visitors and animals live only here.
 #pragma once
-#include "Core/WineSim.h"
+#include "Core/Crew.h"
 #include <map>
 
 namespace wy
@@ -15,7 +15,7 @@ enum class Clip : uint8_t
 struct ClipInfo { const char* name; float speed; };     // speed: metres per second at rate 1, 0 when standing
 const ClipInfo& info(Clip c);
 
-enum class Tool : uint8_t { None, Secateurs, Hoe, Scythe, Spade, WateringCan, Sprayer, SeedBag, Crate, Count };
+enum class HandTool : uint8_t { None, Secateurs, Hoe, Scythe, Spade, WateringCan, Sprayer, SeedBag, Crate, Count };
 enum class Kind : uint8_t { Worker, Visitor, Sheep, Lamb, Hen, Rooster, Dog, Cat, Count };
 enum class Implement : uint8_t { None, Mulcher, Plough, Spreader, Sprayer, Count };
 
@@ -24,11 +24,11 @@ struct Figure
 	Kind kind = Kind::Worker;
 	int key = 0;                                   // stays the same for as long as this figure exists
 	int look = 0;
-	int worker = -1;                               // index in Sim.workers
+	int worker = -1;                               // index in Crew::people
 	float x = 0, y = 0, heading = 0, scale = 1;
 	Clip clip = Clip::Idle;
 	float rate = 1;                                // playing speed; 0 while the game is paused
-	Tool tool = Tool::None;
+	HandTool tool = HandTool::None;
 	int vehicle = -1;                              // sits on this tractor
 };
 struct Machinery
@@ -46,15 +46,29 @@ struct Jet                                         // water or mist in the air
 	float x = 0, y = 0, heading = 0;
 };
 
+/// What the figures need to know of the rest of the game. The actor fills it in every frame.
+struct CrewScene
+{
+	int day = 0;
+	float dayPart = 0.5f;                          // 0..1
+	bool winter = false;
+	float reputation = 0;
+	int tractorLevel = 1;                          // 1 grandmother's tractor, 2 modern
+	Place tasting, pen;                            // the tasting room and the sheep, when they exist
+	struct Field { int q = 0, r = 0; float weeds = 0; };
+	std::vector<Field> fields;                     // owned fields with vines
+	std::vector<Spot> sprinkled;                   // middle of the fields that are being sprinkled now
+};
+
 class CrewStage
 {
 public:
 	/// real: seconds on the clock, speed: the speed of the game (0 is paused).
-	void update(const Sim& sim, float real, float speed);
+	void update(const Crew& crew, const CrewScene& scene, float real, float speed);
 	void reset();                                  // after loading: everybody stands where they belong at once
 
 	std::vector<Figure> figures;
-	std::vector<Machinery> machines;               // one for each of Sim.vehicles
+	std::vector<Machinery> machines;               // one for each of Crew::vehicles
 	std::vector<Crate> crates;
 	std::vector<Jet> jets;
 
@@ -64,9 +78,10 @@ private:
 		Figure f;
 		std::vector<float> path;
 		float wait = 0;
-		int step = 0, plot = -1;
+		int step = 0, place = -1;
+		float angle = 0;                               // animals in the yard: where around the house
 	};
-	std::map<int, Figure> people;                  // by Worker.id
+	std::map<int, Figure> people;                  // by Hired.id
 	std::vector<Mover> visitors, sheep, yard;
 	struct Pile { Crate c; float left; int job; };
 	std::vector<Pile> piles;
@@ -76,14 +91,14 @@ private:
 
 	float random();
 	float random(float a, float b) { return a + (b - a) * random(); }
-	void showWorkers(const Sim& sim, float real, float speed);
-	void showMachines(const Sim& sim, float real, float speed);
-	void showCrates(const Sim& sim, float game);
-	void showJets(const Sim& sim, float speed);
-	void runVisitors(const Sim& sim, float game);
-	void runSheep(const Sim& sim, float game);
-	void runYard(const Sim& sim, float game);
+	void showWorkers(const Crew& crew, float real, float speed);
+	void showMachines(const Crew& crew, const CrewScene& scene, float real, float speed);
+	void showCrates(const Crew& crew, float game);
+	void showJets(const CrewScene& scene, float speed);
+	void runVisitors(const Crew& crew, const CrewScene& scene, float game);
+	void runSheep(const Crew& crew, const CrewScene& scene, float game);
+	void runYard(const Crew& crew, float game);
 	bool walk(Mover& m, float game, float pace, Clip slow, Clip fast);
-	void placeYard();
+	void placeYard(const Place& home);
 };
 }
