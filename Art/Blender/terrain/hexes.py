@@ -161,11 +161,11 @@ def fence():
     for a, b in spans:
         n = max(2, round((b - a) / 1.75)); ys = np.linspace(a, b, n + 1)
         for y in ys:
-            M.box((x, y, 0.42), (0.17, 0.17, 1.02), "ToyWoodDark", rot(r.normal(0, 2), r.normal(0, 2), r.normal(0, 4)), 0.03)
+            M.box((x, y, 0.42), (0.17, 0.17, 1.02), "LandWoodDark", rot(r.normal(0, 2), r.normal(0, 2), r.normal(0, 4)), 0.03)
         for y0, y1 in zip(ys, ys[1:]):
             for z in (0.40, 0.74):
-                M.beam((x + 0.02, y0 - 0.12, z + r.normal(0, 0.025)), (x + 0.02, y1 + 0.12, z + r.normal(0, 0.025)), 0.13, 0.07, "ToyWood", 0.02)
-    for s in (-1, 1): M.box((x, s * 1.4, 0.55), (0.22, 0.22, 1.3), "ToyWoodDark", None, 0.04); M.box((x, s * 1.4, 1.23), (0.30, 0.30, 0.08), "ToyWood", None, 0.03)
+                M.beam((x + 0.02, y0 - 0.12, z + r.normal(0, 0.025)), (x + 0.02, y1 + 0.12, z + r.normal(0, 0.025)), 0.13, 0.07, "LandWood", 0.02)
+    for s in (-1, 1): M.box((x, s * 1.4, 0.55), (0.22, 0.22, 1.3), "LandWoodDark", None, 0.04); M.box((x, s * 1.4, 1.23), (0.30, 0.30, 0.08), "LandWood", None, 0.03)
     return M
 
 def everything():

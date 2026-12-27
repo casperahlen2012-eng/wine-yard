@@ -71,7 +71,7 @@ def stand_ins(home, fields):
     M = Mesh("house"); M.box((0, 0, 1.45), (6.4, 5.4, 2.9), "BoatWhite", None, 0.05); M.box((0, 0, 0.2), (6.7, 5.7, 0.5), "HexStone", None, 0.05)
     for s in (-1, 1): M.box((0, s * 1.62, 3.72), (7.3, 3.95, 0.24), "ToyRoof", rot(s * -33, 0, 0), 0.05)
     for s in (-1, 1): M.add([[s * 3.2, -2.7, 2.9], [s * 3.2, 2.7, 2.9], [s * 3.2, 0, 4.65]], [[0, 1, 2]], "BoatWhite"); M.add([[s * 3.2, -2.7, 2.9], [s * 3.2, 2.7, 2.9], [s * 3.2, 0, 4.65]], [[2, 1, 0]], "BoatWhite")
-    M.box((1.8, 0.9, 4.7), (0.8, 0.8, 2.0), "HexStoneCap", None, 0.05); M.box((-3.25, 0, 1.15), (0.12, 1.1, 2.0), "ToyWood", None, 0.03)
+    M.box((1.8, 0.9, 4.7), (0.8, 0.8, 2.0), "HexStoneCap", None, 0.05); M.box((-3.25, 0, 1.15), (0.12, 1.1, 2.0), "LandWood", None, 0.03)
     for y in (-1.7, 1.7): M.box((-3.25, y, 1.6), (0.12, 0.9, 1.0), "PetalBlue", None, 0.02)
     T = Mesh("h"); T.merge(M, (*centre(home), 0)); T.build()
     from scenery import blob, FINE
@@ -80,7 +80,7 @@ def stand_ins(home, fields):
         cx, cy = centre(f)
         for y in (-6.5, -3.9, -1.3, 1.3, 3.9, 6.5):
             for x in np.arange(-(9.0 - abs(y) * 0.577), 9.0 - abs(y) * 0.577, 1.5):
-                V.box((cx + x, cy + y, 0.9), (0.10, 0.10, 1.5), "ToyWoodDark"); blob(V, (cx + x, cy + y, 1.25), (0.62, 0.42, 0.50), "CrownLeaf", r, 0.08, FINE)
+                V.box((cx + x, cy + y, 0.9), (0.10, 0.10, 1.5), "LandWoodDark"); blob(V, (cx + x, cy + y, 1.25), (0.62, 0.42, 0.50), "CrownLeaf", r, 0.08, FINE)
                 for k in range(3): V.box((cx + x + r.uniform(-0.4, 0.4), cy + y + r.choice([-0.36, 0.36]), 0.95), (0.16, 0.14, 0.30), "PetalLilac", None, 0.05)
     if fields: V.build()
 

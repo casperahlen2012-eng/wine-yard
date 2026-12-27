@@ -132,14 +132,14 @@ def rock(name, seed, parts):
     return M
 
 def stump():
-    M = Mesh("SM_Stump"); M.lathe([(0.62, -0.05), (0.44, 0.12), (0.38, 0.45), (0.35, 0.47)], "ToyBark", 10, smooth=False); M.lathe([(0.35, 0.47), (0.22, 0.475), (0, 0.475)], "ToyWoodLight", 10)
-    M.box((0.08, 0.02, 0.72), (0.05, 0.62, 0.06), "ToyWoodLight", rot(52, 0, 20), 0.015); M.box((0.02, -0.02, 0.50), (0.06, 0.24, 0.20), "HexStoneCap", rot(52, 0, 20), 0.02); return M
+    M = Mesh("SM_Stump"); M.lathe([(0.62, -0.05), (0.44, 0.12), (0.38, 0.45), (0.35, 0.47)], "ToyBark", 10, smooth=False); M.lathe([(0.35, 0.47), (0.22, 0.475), (0, 0.475)], "LandWoodLight", 10)
+    M.box((0.08, 0.02, 0.72), (0.05, 0.62, 0.06), "LandWoodLight", rot(52, 0, 20), 0.015); M.box((0.02, -0.02, 0.50), (0.06, 0.24, 0.20), "HexStoneCap", rot(52, 0, 20), 0.02); return M
 
 def logs():
     M = Mesh("SM_LogPile")
     for x, z in ((-0.36, 0.17), (0, 0.17), (0.36, 0.17), (-0.18, 0.47), (0.18, 0.47), (0, 0.77)):
         M.tube([[x, -0.9, z], [x, 0.9, z]], 0.172, "ToyBark", 9, False)
-        for s in (-1, 1): M.lathe([(0.168, 0), (0, 0.004)], "ToyWoodLight", 9, (x, s * 0.9, z), rot(-90 * s, 0, 0))
+        for s in (-1, 1): M.lathe([(0.168, 0), (0, 0.004)], "LandWoodLight", 9, (x, s * 0.9, z), rot(-90 * s, 0, 0))
     return M
 
 def mushrooms():
@@ -152,19 +152,19 @@ def mushrooms():
 def planks(M, x0, x1, w, z, r, lift=lambda x: 0.0):
     x = x0
     while x < x1 - 0.05:
-        d = min(r.uniform(0.30, 0.40), x1 - x); M.box((x + d / 2, r.normal(0, 0.02), z + lift(x + d / 2)), (d - 0.035, w + r.normal(0, 0.05), 0.09), "ToyWood" if r.random() < 0.7 else "ToyWoodLight", rot(0, 0, r.normal(0, 1)), 0.02); x += d
+        d = min(r.uniform(0.30, 0.40), x1 - x); M.box((x + d / 2, r.normal(0, 0.02), z + lift(x + d / 2)), (d - 0.035, w + r.normal(0, 0.05), 0.09), "LandWood" if r.random() < 0.7 else "LandWoodLight", rot(0, 0, r.normal(0, 1)), 0.02); x += d
 
 def pier():
     """Starts at the wall, x = 0, and runs 6.6 m into the water."""
     M, r = Mesh("SM_Pier"), np.random.default_rng(20); planks(M, -0.5, 6.6, 1.7, 0.06, r)
     for s in (-1, 1):
-        M.beam((-0.4, s * 0.6, -0.08), (6.5, s * 0.6, -0.08), 0.14, 0.16, "ToyWoodDark")
-        for x in (1.4, 3.8, 6.3): M.tube([[x, s * 0.88, -2.3], [x, s * 0.88, 0.62 if x > 2 else 0.35]], 0.13, "ToyWoodDark", 8)
+        M.beam((-0.4, s * 0.6, -0.08), (6.5, s * 0.6, -0.08), 0.14, 0.16, "LandWoodDark")
+        for x in (1.4, 3.8, 6.3): M.tube([[x, s * 0.88, -2.3], [x, s * 0.88, 0.62 if x > 2 else 0.35]], 0.13, "LandWoodDark", 8)
     M.tube([[3.8, 0.88, 0.5], [5.05, 0.90, 0.26], [6.3, 0.88, 0.5]], 0.035, "Rope", 5); return M
 
 def posts():
     M = Mesh("SM_MooringPosts")
-    for x, y, h, t in ((0, 0, 1.0, 5), (0.42, 0.24, 0.62, -7), (-0.16, 0.5, 0.80, 3)): d = rot(t, -t * 0.7, 0) @ [0, 0, 1]; M.tube([d * -1.2 + [x, y, 0], d * h + [x, y, 0]], [0.13, 0.12], "ToyWoodDark", 7)
+    for x, y, h, t in ((0, 0, 1.0, 5), (0.42, 0.24, 0.62, -7), (-0.16, 0.5, 0.80, 3)): d = rot(t, -t * 0.7, 0) @ [0, 0, 1]; M.tube([d * -1.2 + [x, y, 0], d * h + [x, y, 0]], [0.13, 0.12], "LandWoodDark", 7)
     return M
 
 def boat():
@@ -174,11 +174,11 @@ def boat():
     def shell(k, dz, mat, flip):
         P = np.stack([np.column_stack([x, s * half * k * w, z0 + dz + (sheer - z0) * q]) for s, w, q, z0 in ((-1, 1, 1, -.25), (-1, .72, .35, -.25), (-1, .25, 0, -.25), (1, .25, 0, -.25), (1, .72, .35, -.25), (1, 1, 1, -.25))], 1)
         F = np.array([[i * 6 + j, i * 6 + j + 1, (i + 1) * 6 + j + 1, (i + 1) * 6 + j] for i in range(n - 1) for j in range(5)]); M.add(P.reshape(-1, 3), F if flip else F[:, ::-1], mat); return P
-    P = shell(1, 0, "BoatRed", True); Q = shell(0.88, 0.05, "ToyWoodLight", False)
-    for e in (P,): V = e[0]; M.add(V, np.array([[0, 1, 2, 3, 4, 5]])[:, ::-1], "BoatRed"); M.add(Q[0], np.array([[0, 1, 2, 3, 4, 5]]), "ToyWoodLight")
+    P = shell(1, 0, "BoatRed", True); Q = shell(0.88, 0.05, "LandWoodLight", False)
+    for e in (P,): V = e[0]; M.add(V, np.array([[0, 1, 2, 3, 4, 5]])[:, ::-1], "BoatRed"); M.add(Q[0], np.array([[0, 1, 2, 3, 4, 5]]), "LandWoodLight")
     for s in (0, 5): M.tube(P[:, s] + [0, 0, 0.02], 0.055, "BoatWhite", 6)
-    for q in (-0.85, 0.35): M.box((q, 0, 0.26), (0.32, 1.32, 0.07), "ToyWood", None, 0.02)
-    for s in (-1, 1): M.tube([[0.2, s * 0.25, 0.36], [-1.3, s * 0.55, 0.44]], 0.035, "ToyWoodLight", 6); M.box((-1.45, s * 0.58, 0.45), (0.5, 0.17, 0.04), "ToyWoodLight", rot(0, 0, s * -11), 0.015)
+    for q in (-0.85, 0.35): M.box((q, 0, 0.26), (0.32, 1.32, 0.07), "LandWood", None, 0.02)
+    for s in (-1, 1): M.tube([[0.2, s * 0.25, 0.36], [-1.3, s * 0.55, 0.44]], 0.035, "LandWoodLight", 6); M.box((-1.45, s * 0.58, 0.45), (0.5, 0.17, 0.04), "LandWoodLight", rot(0, 0, s * -11), 0.015)
     return M
 
 def bridge():
@@ -186,8 +186,8 @@ def bridge():
     M, r = Mesh("SM_WoodBridge"), np.random.default_rng(22); half = 10.4 + 0.5; lift = lambda x: 1.15 * (1 - (x / half) ** 2)
     planks(M, -half, half, 2.7, 0.06, r, lift); u = np.linspace(-half, half, 25)
     for s in (-1, 1):
-        M.tube(np.column_stack([u, np.full(25, s * 1.05), lift(u) - 0.12]), 0.16, "ToyWoodDark", 8); M.tube(np.column_stack([u, np.full(25, s * 1.36), lift(u) + 0.98]), 0.075, "ToyWood", 7); M.tube(np.column_stack([u, np.full(25, s * 1.36), lift(u) + 0.55]), 0.05, "ToyWood", 6)
-        for x in np.linspace(-half + 0.25, half - 0.25, 11): M.box((x, s * 1.36, lift(x) + 0.5), (0.16, 0.16, 1.25), "ToyWoodDark", None, 0.03)
+        M.tube(np.column_stack([u, np.full(25, s * 1.05), lift(u) - 0.12]), 0.16, "LandWoodDark", 8); M.tube(np.column_stack([u, np.full(25, s * 1.36), lift(u) + 0.98]), 0.075, "LandWood", 7); M.tube(np.column_stack([u, np.full(25, s * 1.36), lift(u) + 0.55]), 0.05, "LandWood", 6)
+        for x in np.linspace(-half + 0.25, half - 0.25, 11): M.box((x, s * 1.36, lift(x) + 0.5), (0.16, 0.16, 1.25), "LandWoodDark", None, 0.03)
         for x in (-4.4, 4.4):
             for z in range(6): M.box((x, s * 0.70, -2.0 + z * 0.46), (1.5 - 0.03 * z, 1.36, 0.44), "HexStone" if z % 2 else "HexStoneDark", None, 0.05)
     return M
